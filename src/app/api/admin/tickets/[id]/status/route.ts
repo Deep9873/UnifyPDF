@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
 import { createAuditLog } from "@/lib/admin/audit";
-import { deleteTicketFiles } from "@/lib/support/tickets";
+import { getTicketDeleteAfterDate } from "@/lib/support/ticket-retention";
 
 export async function PUT(
   req: NextRequest,
@@ -42,21 +42,30 @@ export async function PUT(
     }
 
     if (status === SupportTicketStatus.RESOLVED) {
-      const files = ticket.messages.flatMap((m) => m.attachments.map((a) => a.filePath));
-      await prisma.supportTicket.delete({ where: { id: ticket.id } });
-      await deleteTicketFiles(files);
+      const updated = await prisma.supportTicket.update({
+        where: { id: ticket.id },
+        data: { status: SupportTicketStatus.RESOLVED },
+        select: { id: true, status: true, updatedAt: true },
+      });
 
       await createAuditLog({
         actorId: actor.id,
         targetUserId: ticket.userId,
-        action: "admin.ticket.resolve_delete",
+        action: "admin.ticket.resolve_schedule_delete",
         entity: "SupportTicket",
         entityId: ticket.id,
-        metadata: { previousStatus: ticket.status },
+        metadata: {
+          previousStatus: ticket.status,
+          deleteAfter: getTicketDeleteAfterDate(updated.updatedAt).toISOString(),
+        },
         req,
       });
 
-      return NextResponse.json({ success: true, deleted: true });
+      return NextResponse.json({
+        success: true,
+        ticket: updated,
+        deleteAfter: getTicketDeleteAfterDate(updated.updatedAt).toISOString(),
+      });
     }
 
     const updated = await prisma.supportTicket.update({
@@ -78,4 +87,3 @@ export async function PUT(
     return NextResponse.json({ success: true, ticket: updated });
   });
 }
-

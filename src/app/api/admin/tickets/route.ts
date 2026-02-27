@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
+import { cleanupResolvedTickets, getTicketDeleteAfterDate } from "@/lib/support/ticket-retention";
 
 function isMissingTableError(error: unknown): boolean {
   return Boolean(
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest) {
     let unread = 0;
 
     try {
+      await cleanupResolvedTickets();
       [tickets, unread] = await Promise.all([
         prisma.supportTicket.findMany({
           where,
@@ -93,6 +95,10 @@ export async function GET(req: NextRequest) {
         ...ticket,
         unreadCount: ticket._count.messages,
         lastMessage: ticket.messages[0] || null,
+        deleteAfter:
+          ticket.status === SupportTicketStatus.RESOLVED
+            ? getTicketDeleteAfterDate(ticket.updatedAt).toISOString()
+            : null,
       })),
     });
   });

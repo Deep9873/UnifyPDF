@@ -3,6 +3,7 @@ import { SupportTicketSenderType, SupportTicketStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
 import { parseTicketAttachmentFiles, saveTicketAttachments } from "@/lib/support/tickets";
+import { cleanupResolvedTickets } from "@/lib/support/ticket-retention";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
   try {
+    await cleanupResolvedTickets();
     const tickets = await prisma.supportTicket.findMany({
       where: { userId: auth.user.id },
       orderBy: { updatedAt: "desc" },

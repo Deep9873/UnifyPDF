@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BLOG_ENTRIES } from "@/lib/seo/blog";
 import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
+import { excerptFromContent, getPublishedDbBlogPosts, keywordsFromBlogText } from "@/lib/blog/db";
 
 export async function generateMetadata(): Promise<Metadata> {
   const meta = await buildMetadataWithOverrides({
@@ -26,7 +27,29 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function BlogIndexPage() {
+export default async function BlogIndexPage() {
+  const dbPosts = await getPublishedDbBlogPosts();
+  const staticSlugs = new Set(BLOG_ENTRIES.map((post) => post.slug));
+  const mergedPosts = [
+    ...BLOG_ENTRIES.map((post) => ({
+      slug: post.slug,
+      title: post.title,
+      description: post.description,
+      keywords: post.keywords,
+    })),
+    ...dbPosts
+      .filter((post) => !staticSlugs.has(post.slug))
+      .map((post) => {
+        const description = post.excerpt?.trim() || excerptFromContent(post.content);
+        return {
+          slug: post.slug,
+          title: post.title,
+          description,
+          keywords: keywordsFromBlogText(post.title, description),
+        };
+      }),
+  ];
+
   return (
     <main className="mx-auto min-h-screen max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
       <h1 className="text-3xl font-extrabold sm:text-4xl">UnifyPDF Blog</h1>
@@ -34,7 +57,7 @@ export default function BlogIndexPage() {
         Human-friendly guides to help you run fast, secure, and reliable PDF workflows.
       </p>
       <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
-        {BLOG_ENTRIES.map((post) => (
+        {mergedPosts.map((post) => (
           <Link
             key={post.slug}
             href={`/blog/${post.slug}`}

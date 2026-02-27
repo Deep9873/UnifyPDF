@@ -104,24 +104,42 @@ export async function PUT(req: NextRequest) {
         revalidatePath("/", "layout");
       }
     } else if (entity === "blogPost") {
+      const slug = String(body.slug || "").trim();
+      const title = String(body.title || "").trim();
+      const excerpt = String(body.excerpt || "").trim();
+      const content = String(body.content || "");
+      if (!slug) {
+        return NextResponse.json({ error: "blog slug is required." }, { status: 400 });
+      }
+      if (!title) {
+        return NextResponse.json({ error: "blog title is required." }, { status: 400 });
+      }
+      if (content.trim().length < 50) {
+        return NextResponse.json(
+          { error: "Blog content must be at least 50 characters." },
+          { status: 400 }
+        );
+      }
       data = await prisma.blogPost.upsert({
-        where: { slug: body.slug },
+        where: { slug },
         create: {
-          slug: body.slug,
-          title: body.title,
-          excerpt: body.excerpt ?? null,
-          content: body.content ?? "",
+          slug,
+          title,
+          excerpt: excerpt || null,
+          content,
           published: Boolean(body.published),
           publishedAt: body.published ? new Date() : null,
         },
         update: {
-          title: body.title,
-          excerpt: body.excerpt ?? null,
-          content: body.content ?? "",
+          title,
+          excerpt: excerpt || null,
+          content,
           published: Boolean(body.published),
           publishedAt: body.published ? new Date() : null,
         },
       });
+      revalidatePath("/blog");
+      revalidatePath(`/blog/${slug}`);
     } else if (entity === "faq") {
       if (body.id) {
         data = await prisma.faqItem.update({

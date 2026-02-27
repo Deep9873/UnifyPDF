@@ -11,7 +11,7 @@ export function BlogTemplate({ post }: { post: BlogEntry }) {
       <JsonLd
         data={buildBreadcrumbJsonLd([
           { name: "Home", item: absoluteUrl("/") },
-          { name: "Blog", item: absoluteUrl("/blog/how-to-merge-pdf") },
+          { name: "Blog", item: absoluteUrl("/blog") },
           { name: post.title, item: absoluteUrl(`/blog/${post.slug}`) },
         ])}
       />
@@ -30,7 +30,7 @@ export function BlogTemplate({ post }: { post: BlogEntry }) {
 
       <article className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
         <nav className="mb-6 text-sm text-slate-500">
-          <Link href="/">Home</Link> - <Link href="/blog/how-to-merge-pdf">Blog</Link> - {post.title}
+          <Link href="/">Home</Link> - <Link href="/blog">Blog</Link> - {post.title}
         </nav>
         <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{post.title}</h1>
         <p className="mt-4 text-lg text-slate-600">{post.description}</p>

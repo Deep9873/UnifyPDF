@@ -10,6 +10,7 @@ type TicketListItem = {
   status: "CREATED" | "IN_PROGRESS" | "RESOLVED";
   createdAt: string;
   updatedAt: string;
+  deleteAfter: string | null;
   unreadCount: number;
   user: {
     id: string;
@@ -30,6 +31,7 @@ type TicketDetail = {
   status: "CREATED" | "IN_PROGRESS" | "RESOLVED";
   createdAt: string;
   updatedAt: string;
+  deleteAfter: string | null;
   user: {
     id: string;
     email: string;
@@ -184,10 +186,9 @@ export default function AdminTicketsPage() {
       }
 
       if (status === "RESOLVED") {
-        toast.success("Ticket resolved and deleted.");
-        setSelectedId(null);
-        setDetail(null);
-        await fetchTickets(false);
+        toast.success("Ticket marked resolved. It will be auto-deleted after 2 days.");
+        await fetchDetail(selectedId);
+        await fetchTickets(true);
         return;
       }
 
@@ -217,6 +218,7 @@ export default function AdminTicketsPage() {
           <option value="open">Open (Created + In Progress)</option>
           <option value="CREATED">Created</option>
           <option value="IN_PROGRESS">In Progress</option>
+          <option value="RESOLVED">Resolved</option>
           <option value="ALL">All</option>
         </select>
 
@@ -247,6 +249,11 @@ export default function AdminTicketsPage() {
                 <p className="mt-1 truncate text-xs text-slate-500">
                   {ticket.user.name || ticket.user.email} - {ticket.user.plan}
                 </p>
+                {ticket.status === "RESOLVED" && ticket.deleteAfter && (
+                  <p className="mt-1 truncate text-[11px] text-amber-600">
+                    Auto delete: {new Date(ticket.deleteAfter).toLocaleString()}
+                  </p>
+                )}
                 {ticket.lastMessage && (
                   <p className="mt-1 truncate text-xs text-slate-500">
                     {ticket.lastMessage.senderType}: {ticket.lastMessage.body}
@@ -277,6 +284,11 @@ export default function AdminTicketsPage() {
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                 {detail.user.name || "-"} ({detail.user.email}) - Plan: {detail.user.plan}
               </p>
+              {detail.status === "RESOLVED" && detail.deleteAfter && (
+                <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                  This ticket will auto-delete on {new Date(detail.deleteAfter).toLocaleString()}.
+                </p>
+              )}
             </div>
 
             <div className="max-h-[420px] space-y-3 overflow-auto rounded-xl border border-slate-200 p-3 dark:border-slate-800">
@@ -335,7 +347,7 @@ export default function AdminTicketsPage() {
                 disabled={saving}
                 className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700"
               >
-                Resolve (Delete Ticket)
+                Resolve (Delete After 2 Days)
               </button>
             </div>
 
@@ -360,4 +372,3 @@ export default function AdminTicketsPage() {
     </div>
   );
 }
-
