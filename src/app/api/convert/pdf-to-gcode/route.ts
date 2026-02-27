@@ -1,0 +1,325 @@
+import { NextRequest, NextResponse } from "next/server";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { enforceUsageLimitForRequest } from "@/lib/usage/anonymous-limit";
+import { getUserFromSession } from "@/lib/auth/session";
+import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/upload-limits";
+import { getEnvInt } from "@/lib/server/runtime-env";
+
+export const runtime = "nodejs";
+
+const PROCESS_TIMEOUT_MS = getEnvInt("PDF_TOOL_TIMEOUT_CAD_MS", 180_000, 30_000, 600_000);
+
+const GHOSTSCRIPT_SETUP_MESSAGE = "Required conversion dependency is unavailable on the server.";
+const PSTOEDIT_SETUP_MESSAGE = "Required conversion dependency is unavailable on the server.";
+
+type Unit = "pt" | "in" | "mm" | "cm" | "m";
+
+function sanitizeBaseName(filename: string): string {
+  const base = path.parse(filename).name || "document";
+  return base.replace(/[^\w.\- ]+/g, "_").trim() || "document";
+}
+
+function getGhostscriptCandidates(): string[] {
+  const envPath = process.env.GHOSTSCRIPT_PATH?.trim();
+  const candidates: string[] = [];
+
+  if (envPath) candidates.push(envPath);
+
+  if (process.platform === "win32") {
+    candidates.push(
+      "gswin64c.exe",
+      "gswin32c.exe",
+      "gs",
+      "C:\\Program Files\\gs\\gs10.06.0\\bin\\gswin64c.exe"
+    );
+  } else {
+    candidates.push("gs");
+  }
+
+  return candidates;
+}
+
+function getPstoeditCandidates(): string[] {
+  const envPath = process.env.PSTOEDIT_PATH?.trim();
+  const candidates: string[] = [];
+
+  if (envPath) candidates.push(envPath);
+
+  if (process.platform === "win32") {
+    candidates.push(
+      "pstoedit.exe",
+      "pstoedit",
+      "C:\\Program Files\\pstoedit\\pstoedit.exe",
+      "C:\\Program Files (x86)\\pstoedit\\pstoedit.exe"
+    );
+  } else {
+    candidates.push("pstoedit");
+  }
+
+  return candidates;
+}
+
+async function runCommand(command: string, args: string[], setupMessage: string): Promise<{ stdout: string; stderr: string }> {
+  return await new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+      shell: false,
+    });
+
+    let stdout = "";
+    let stderr = "";
+
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("Conversion timed out"));
+    }, PROCESS_TIMEOUT_MS);
+
+    child.stdout.on("data", (chunk: Buffer | string) => {
+      stdout += chunk.toString();
+    });
+
+    child.stderr.on("data", (chunk: Buffer | string) => {
+      stderr += chunk.toString();
+    });
+
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        reject(new Error(setupMessage));
+        return;
+      }
+      reject(err);
+    });
+
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) {
+        resolve({ stdout, stderr });
+        return;
+      }
+      reject(new Error(stderr.trim() || stdout.trim() || `Command exited with code ${code ?? "unknown"}`));
+    });
+  });
+}
+
+async function runWithCandidates(
+  candidates: string[],
+  args: string[],
+  setupMessage: string
+): Promise<{ stdout: string; stderr: string }> {
+  let lastError: unknown = null;
+
+  for (const candidate of candidates) {
+    const isAbsolute = path.isAbsolute(candidate);
+    if (isAbsolute && !existsSync(candidate)) continue;
+
+    try {
+      return await runCommand(candidate, args, setupMessage);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw new Error(lastError instanceof Error ? lastError.message : setupMessage);
+}
+
+async function validatePdfHeader(inputPath: string): Promise<void> {
+  const fh = await fs.open(inputPath, "r");
+  try {
+    const buffer = Buffer.alloc(5);
+    await fh.read(buffer, 0, 5, 0);
+    if (buffer.toString("ascii") !== "%PDF-") {
+      throw new Error("Invalid PDF file.");
+    }
+  } finally {
+    await fh.close();
+  }
+}
+
+async function validatePdfWithGhostscript(inputPath: string): Promise<void> {
+  const args = ["-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=nullpage", inputPath];
+  await runWithCandidates(getGhostscriptCandidates(), args, GHOSTSCRIPT_SETUP_MESSAGE);
+}
+
+function unitToScale(unit: Unit): number {
+  switch (unit) {
+    case "in":
+      return 1 / 72;
+    case "mm":
+      return 25.4 / 72;
+    case "cm":
+      return 2.54 / 72;
+    case "m":
+      return 0.0254 / 72;
+    case "pt":
+    default:
+      return 1;
+  }
+}
+
+async function convertToGcode(
+  sourcePath: string,
+  outputPath: string,
+  unit: Unit,
+  scale: number,
+  format: string
+): Promise<void> {
+  const finalScale = unitToScale(unit) * scale;
+  const args = [
+    "-f",
+    format,
+    "-xscale",
+    String(finalScale),
+    "-yscale",
+    String(finalScale),
+    sourcePath,
+    outputPath,
+  ];
+  await runWithCandidates(getPstoeditCandidates(), args, PSTOEDIT_SETUP_MESSAGE);
+}
+
+async function convertPdfToPs(inputPath: string, outputPath: string): Promise<void> {
+  const args = [
+    "-q",
+    "-dNOPAUSE",
+    "-dBATCH",
+    "-sDEVICE=ps2write",
+    `-sOutputFile=${outputPath}`,
+    inputPath,
+  ];
+  await runWithCandidates(getGhostscriptCandidates(), args, GHOSTSCRIPT_SETUP_MESSAGE);
+}
+
+function countGcodeMotionLines(content: string): number {
+  const lines = content
+    .split(/\r?\n/)
+    .map((line) => line.trim().toUpperCase())
+    .filter(Boolean);
+
+  let count = 0;
+  for (const line of lines) {
+    if (line.startsWith("G0") || line.startsWith("G1") || line.startsWith("G2") || line.startsWith("G3")) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export async function POST(req: NextRequest) {
+  const usageBlocked = await enforceUsageLimitForRequest(req);
+  if (usageBlocked) return usageBlocked;
+  const auth = await getUserFromSession(req);
+  const plan = auth.ok ? auth.user.plan : "FREE";
+
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-pdf-gcode-"));
+
+  try {
+    const formData = await req.formData();
+    const file = formData.get("file");
+    const unitRaw = String(formData.get("unit") || "mm").toLowerCase();
+    const scaleRaw = Number(formData.get("scale") || "1");
+
+    if (!(file instanceof File)) {
+      return NextResponse.json({ error: "No file provided." }, { status: 400 });
+    }
+
+    if (file.size <= 0) {
+      return NextResponse.json({ error: "Uploaded file is empty." }, { status: 400 });
+    }
+
+    const maxSize = getPlanMaxUploadBytes(plan);
+    if (file.size > maxSize) {
+      return NextResponse.json({ error: getPlanMaxUploadError(plan) }, { status: 413 });
+    }
+
+    const ext = path.extname(file.name).toLowerCase();
+    if (ext !== ".pdf") {
+      return NextResponse.json({ error: "Only PDF files are supported." }, { status: 400 });
+    }
+
+    const allowedUnits: Unit[] = ["pt", "in", "mm", "cm", "m"];
+    const unit = allowedUnits.includes(unitRaw as Unit) ? (unitRaw as Unit) : "mm";
+
+    if (!Number.isFinite(scaleRaw) || scaleRaw <= 0 || scaleRaw > 1000) {
+      return NextResponse.json({ error: "Invalid scale. Provide a number > 0 and <= 1000." }, { status: 400 });
+    }
+
+    const baseName = sanitizeBaseName(file.name);
+    const inputPath = path.join(tempRoot, `${baseName}.pdf`);
+    const outputPath = path.join(tempRoot, `${baseName}.gcode`);
+    const psPath = path.join(tempRoot, `${baseName}.ps`);
+
+    await fs.writeFile(inputPath, Buffer.from(await file.arrayBuffer()));
+
+    await validatePdfHeader(inputPath);
+    await validatePdfWithGhostscript(inputPath);
+
+    const formatAttempts = ["gcode", "plot-cncgcode"];
+    const sourceAttempts = [inputPath, psPath];
+
+    let finalOutput = "";
+    let motionLines = 0;
+
+    for (const source of sourceAttempts) {
+      if (source === psPath && !existsSync(psPath)) {
+        await convertPdfToPs(inputPath, psPath);
+      }
+
+      for (const format of formatAttempts) {
+        try {
+          await convertToGcode(source, outputPath, unit, scaleRaw, format);
+          const stat = await fs.stat(outputPath).catch(() => null);
+          if (!stat || stat.size <= 0) continue;
+
+          const content = await fs.readFile(outputPath, "utf8");
+          const lines = countGcodeMotionLines(content);
+          finalOutput = content;
+          motionLines = lines;
+          if (lines > 0) break;
+        } catch {
+          // Try next format/source.
+        }
+      }
+
+      if (motionLines > 0) break;
+    }
+
+    if (!finalOutput) {
+      return NextResponse.json({ error: "GCode output was not generated." }, { status: 500 });
+    }
+
+    if (motionLines < 1) {
+      return NextResponse.json(
+        {
+          error:
+            "No motion paths were found in output. Source PDF may be scanned/raster or unsupported for CNC conversion.",
+        },
+        { status: 422 }
+      );
+    }
+
+    const outBuffer = Buffer.from(finalOutput, "utf8");
+    return new NextResponse(outBuffer as unknown as BodyInit, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${baseName}.gcode"`,
+        "Cache-Control": "no-store",
+        "X-GCODE-Unit": unit,
+        "X-GCODE-Scale": String(scaleRaw),
+        "X-GCODE-Motions": String(motionLines),
+      },
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "PDF to GCode conversion failed.";
+    console.error("PDF to GCode conversion error:", detail);
+    return NextResponse.json({ error: "Conversion failed. Please try again." }, { status: 500 });
+  } finally {
+    await fs.rm(tempRoot, { recursive: true, force: true });
+  }
+}

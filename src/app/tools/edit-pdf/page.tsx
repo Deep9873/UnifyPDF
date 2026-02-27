@@ -1,0 +1,460 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, FileText, Save } from "lucide-react";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { ToolLayout } from "@/components/tools/tool-layout";
+import { FileUploadZone } from "@/components/ui/file-upload-zone";
+import { ProcessButton } from "@/components/tools/process-button";
+import { useFileStore } from "@/lib/store";
+
+type PdfJsDoc = {
+  numPages: number;
+  getPage: (pageNumber: number) => Promise<any>;
+};
+
+type EditableTextItem = {
+  id: string;
+  page: number;
+  text: string;
+  nx: number;
+  ny: number;
+  nw: number;
+  nh: number;
+  relFont: number;
+};
+
+type TextEdit = EditableTextItem & {
+  newText: string;
+};
+
+declare global {
+  interface Window {
+    pdfjsLib?: any;
+  }
+}
+
+async function ensurePdfJs(): Promise<any> {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Unable to load PDF preview library."));
+    document.head.appendChild(script);
+  });
+  if (!window.pdfjsLib) throw new Error("PDF preview library is unavailable.");
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  return window.pdfjsLib;
+}
+
+export default function EditPdfPage() {
+  const { files, activeIndex } = useFileStore();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const previewFocusRef = useRef<HTMLDivElement>(null);
+  const editPanelRef = useRef<HTMLDivElement>(null);
+  const [pdfDoc, setPdfDoc] = useState<PdfJsDoc | null>(null);
+  const [pageCount, setPageCount] = useState(1);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [pageTextItems, setPageTextItems] = useState<EditableTextItem[]>([]);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [draftText, setDraftText] = useState("");
+  const [edits, setEdits] = useState<Record<string, TextEdit>>({});
+
+  const file = files[activeIndex]?.file || null;
+  const scrollToSectionIfOutside = (
+    target: HTMLElement | null,
+    block: ScrollLogicalPosition = "start"
+  ) => {
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    const outsideViewport = rect.top < 0 || rect.bottom > window.innerHeight;
+    if (!outsideViewport) return;
+    target.scrollIntoView({ behavior: "smooth", block });
+  };
+
+  const outputName = useMemo(() => {
+    const sourceName = files[activeIndex]?.name || "document.pdf";
+    return `${sourceName.replace(/\.pdf$/i, "")}-edited.pdf`;
+  }, [files, activeIndex]);
+
+  useEffect(() => {
+    setPdfDoc(null);
+    setPageCount(1);
+    setPageNumber(1);
+    setPageTextItems([]);
+    setSelectedItemId(null);
+    setDraftText("");
+    setEdits({});
+  }, [file]);
+
+  useEffect(() => {
+    if (!file) return;
+    let mounted = true;
+    const run = async () => {
+      setLoadingPreview(true);
+      setPreviewError(null);
+      try {
+        const pdfjsLib = await ensurePdfJs();
+        const bytes = await file.arrayBuffer();
+        const task = pdfjsLib.getDocument({ data: bytes });
+        const loaded = await task.promise;
+        if (!mounted) return;
+        setPdfDoc(loaded);
+        setPageCount(loaded.numPages || 1);
+        setPageNumber(1);
+      } catch (error) {
+        if (!mounted) return;
+        setPreviewError(error instanceof Error ? error.message : "Unable to preview PDF.");
+      } finally {
+        if (mounted) setLoadingPreview(false);
+      }
+    };
+    run();
+    return () => {
+      mounted = false;
+    };
+  }, [file]);
+
+  useEffect(() => {
+    if (!file || !previewFocusRef.current) return;
+    const timer = window.setTimeout(() => {
+      scrollToSectionIfOutside(previewFocusRef.current, "start");
+    }, 180);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [file?.name, file?.size, file?.lastModified]);
+
+  useEffect(() => {
+    if (!selectedItemId) return;
+    const timer = window.setTimeout(() => {
+      scrollToSectionIfOutside(editPanelRef.current, "start");
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [selectedItemId]);
+
+  useEffect(() => {
+    if (!pdfDoc || !canvasRef.current) return;
+    let mounted = true;
+    const renderPage = async () => {
+      setLoadingPreview(true);
+      setPreviewError(null);
+      try {
+        const pdfjsLib = await ensurePdfJs();
+        const page = await pdfDoc.getPage(pageNumber);
+        const viewport = page.getViewport({ scale: 1.35 });
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        const text = await page.getTextContent();
+        const items: EditableTextItem[] = [];
+
+        for (const t of text.items as Array<any>) {
+          const raw = String(t.str || "");
+          if (!raw.trim()) continue;
+
+          const tx = pdfjsLib.Util.transform(viewport.transform, t.transform);
+          const fontHeight = Math.max(8, Math.sqrt(tx[2] * tx[2] + tx[3] * tx[3]));
+          const x = tx[4];
+          const yTop = tx[5] - fontHeight;
+          const width = Math.max(4, t.width * viewport.scale);
+          const height = Math.max(8, fontHeight);
+
+          const nx = Math.max(0, Math.min(1, x / viewport.width));
+          const ny = Math.max(0, Math.min(1, yTop / viewport.height));
+          const nw = Math.max(0.002, Math.min(1, width / viewport.width));
+          const nh = Math.max(0.004, Math.min(1, height / viewport.height));
+          const relFont = Math.max(0.004, Math.min(0.08, fontHeight / viewport.height));
+
+          items.push({
+            id: `${pageNumber}-${items.length}-${raw.slice(0, 24)}`,
+            page: pageNumber,
+            text: raw,
+            nx,
+            ny,
+            nw,
+            nh,
+            relFont,
+          });
+        }
+
+        if (!mounted) return;
+        setPageTextItems(items);
+      } catch (error) {
+        if (!mounted) return;
+        setPreviewError(error instanceof Error ? error.message : "Unable to render selected page.");
+      } finally {
+        if (mounted) setLoadingPreview(false);
+      }
+    };
+    renderPage();
+    return () => {
+      mounted = false;
+    };
+  }, [pdfDoc, pageNumber]);
+
+  const selectedItem = useMemo(() => {
+    if (!selectedItemId) return null;
+    return pageTextItems.find((i) => i.id === selectedItemId) || null;
+  }, [pageTextItems, selectedItemId]);
+
+  useEffect(() => {
+    if (!selectedItem) {
+      setDraftText("");
+      return;
+    }
+    setDraftText(edits[selectedItem.id]?.newText || selectedItem.text);
+  }, [selectedItem, edits]);
+
+  const saveEdit = () => {
+    if (!selectedItem) return;
+    const next = draftText.trim();
+    if (!next) return;
+    setEdits((prev) => ({
+      ...prev,
+      [selectedItem.id]: {
+        ...selectedItem,
+        newText: next,
+      },
+    }));
+    window.setTimeout(() => {
+      scrollToSectionIfOutside(previewFocusRef.current, "start");
+    }, 120);
+  };
+
+  const removeEdit = (id: string) => {
+    setEdits((prev) => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+  };
+
+  const handleApply = async (): Promise<Blob | null> => {
+    if (!file) return null;
+    const allEdits = Object.values(edits);
+    if (allEdits.length === 0) return null;
+    try {
+      const bytes = await file.arrayBuffer();
+      const pdf = await PDFDocument.load(bytes);
+      const font = await pdf.embedFont(StandardFonts.Helvetica);
+
+      for (const edit of allEdits) {
+        const page = pdf.getPage(edit.page - 1);
+        const width = page.getWidth();
+        const height = page.getHeight();
+
+        const x = edit.nx * width;
+        const yTop = edit.ny * height;
+        const w = Math.max(1, edit.nw * width);
+        const h = Math.max(1, edit.nh * height);
+        const y = height - (yTop + h);
+
+        page.drawRectangle({
+          x: Math.max(0, x - 1),
+          y: Math.max(0, y - 1),
+          width: Math.min(width, w + 2),
+          height: Math.min(height, h + 2),
+          color: rgb(1, 1, 1),
+          opacity: 1,
+        });
+
+        let fontSize = Math.max(6, Math.min(42, edit.relFont * height * 0.88));
+        const textWidth = font.widthOfTextAtSize(edit.newText, fontSize);
+        if (textWidth > w && textWidth > 0) {
+          fontSize = Math.max(6, fontSize * (w / textWidth));
+        }
+
+        page.drawText(edit.newText, {
+          x,
+          y: y + Math.max(0, (h - fontSize) * 0.2),
+          size: fontSize,
+          font,
+          color: rgb(0.08, 0.1, 0.16),
+        });
+      }
+
+      const out = await pdf.save();
+      return new Blob([out.buffer as ArrayBuffer], { type: "application/pdf" });
+    } catch (error) {
+      console.error("Edit PDF apply failed:", error);
+      return null;
+    }
+  };
+
+  return (
+    <ToolLayout
+      title="Edit PDF"
+      description="Select existing text on any page, edit it, and export an updated PDF."
+      icon={FileText}
+      color="text-indigo-600"
+      bgColor="bg-indigo-50"
+    >
+      <div className="grid grid-cols-1 xl:grid-cols-[1.2fr_0.8fr] gap-8">
+        <div className="space-y-4">
+          <FileUploadZone
+            multiple={false}
+            maxFiles={1}
+            label="Drop PDF here"
+            description="Click any visible text to edit that specific content"
+          />
+
+          {file && (
+            <div ref={previewFocusRef} className="rounded-2xl border border-gray-200 bg-white p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <div className="text-sm font-semibold text-gray-800">Interactive Editor</div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
+                    disabled={pageNumber <= 1}
+                    className="rounded-lg border border-gray-200 bg-white p-1.5 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="text-xs font-medium text-gray-600">
+                    Page {pageNumber} / {pageCount}
+                  </span>
+                  <button
+                    onClick={() => setPageNumber((p) => Math.min(pageCount, p + 1))}
+                    disabled={pageNumber >= pageCount}
+                    className="rounded-lg border border-gray-200 bg-white p-1.5 disabled:opacity-40"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {previewError ? (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {previewError}
+                </div>
+              ) : (
+                <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+                  <canvas ref={canvasRef} className="w-full h-auto" />
+                  <div className="pointer-events-none absolute inset-0">
+                    {pageTextItems.map((item) => {
+                      const edited = edits[item.id];
+                      const isSelected = item.id === selectedItemId;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedItemId(item.id);
+                            window.setTimeout(() => {
+                              scrollToSectionIfOutside(editPanelRef.current, "start");
+                            }, 80);
+                          }}
+                          className={`pointer-events-auto absolute rounded-sm border transition ${
+                            edited
+                              ? "border-emerald-500 bg-emerald-400/20"
+                              : isSelected
+                              ? "border-blue-500 bg-blue-300/20"
+                              : "border-transparent bg-transparent hover:border-blue-300 hover:bg-blue-200/15"
+                          }`}
+                          style={{
+                            left: `${item.nx * 100}%`,
+                            top: `${item.ny * 100}%`,
+                            width: `${item.nw * 100}%`,
+                            height: `${item.nh * 100}%`,
+                          }}
+                          aria-label={`Edit text: ${item.text}`}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  {loadingPreview && (
+                    <div className="absolute inset-0 grid place-items-center bg-white/60 text-sm font-medium text-gray-600">
+                      Loading page...
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          {file ? (
+            <div ref={editPanelRef} className="rounded-2xl border border-gray-200 bg-white p-4">
+              <p className="text-sm font-semibold text-gray-800 mb-2">Selected Text</p>
+              {!selectedItem ? (
+                <p className="text-sm text-gray-500">
+                  Click on highlighted text in preview to start editing.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs text-gray-600">
+                    Original: <span className="font-semibold text-gray-800">{selectedItem.text}</span>
+                  </div>
+                  <textarea
+                    value={draftText}
+                    onChange={(e) => setDraftText(e.target.value)}
+                    rows={3}
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-primary-400"
+                  />
+                  <button
+                    onClick={saveEdit}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[linear-gradient(to_right,#432371,#faae7b)] px-4 py-2 text-sm font-semibold text-white"
+                  >
+                    <Save className="h-4 w-4" />
+                    Save This Edit
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          <div className="rounded-2xl border border-gray-200 bg-white p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-semibold text-gray-800">Pending Edits</p>
+              <span className="text-xs font-semibold text-primary-600">{Object.keys(edits).length}</span>
+            </div>
+            {Object.values(edits).length === 0 ? (
+              <p className="text-sm text-gray-500">No edits saved yet.</p>
+            ) : (
+              <ul className="max-h-56 space-y-2 overflow-auto">
+                {Object.values(edits).map((edit) => (
+                  <li key={edit.id} className="rounded-lg border border-gray-200 bg-gray-50 p-2">
+                    <p className="text-[11px] text-gray-500">Page {edit.page}</p>
+                    <p className="text-xs text-gray-700 line-clamp-2">
+                      {edit.text}
+                      {" -> "}
+                      <span className="font-semibold">{edit.newText}</span>
+                    </p>
+                    <button
+                      onClick={() => removeEdit(edit.id)}
+                      className="mt-1 text-[11px] font-semibold text-red-600"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <ProcessButton
+            onProcess={handleApply}
+            label="Export Edited PDF"
+            processingLabel="Applying text edits..."
+            outputFilename={outputName}
+            disabled={!file || Object.keys(edits).length === 0}
+          />
+        </div>
+      </div>
+    </ToolLayout>
+  );
+}

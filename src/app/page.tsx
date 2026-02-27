@@ -1,65 +1,92 @@
-import Image from "next/image";
+import type { Metadata } from "next";
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+import {
+  HeroSection,
+  FeatureGrid,
+  HowItWorks,
+  TestimonialsSection,
+  PricingSection,
+  FAQSection,
+  CTASection,
+} from "@/components/landing/sections";
 
-export default function Home() {
+export const metadata: Metadata = {
+  title:
+    "UnifyPDF - Free PDF Tools Online for Merge, Split, Compress, Convert, eSign and Secure Document Workflows Better Than iLovePDF, Smallpdf, Adobe Acrobat Online, PDF24 and DocHub",
+  description:
+    "UnifyPDF helps teams and individuals merge, split, compress, convert, protect, unlock, rotate, watermark, and eSign PDFs with fast secure processing, no watermark output, and practical free usage limits - a modern alternative to iLovePDF, Smallpdf, Adobe Acrobat Online, PDF24 Tools, and DocHub.",
+  keywords: [
+    "unifypdf",
+    "pdf tools",
+    "online pdf tools",
+    "free pdf tools",
+    "merge pdf online",
+    "split pdf online",
+    "compress pdf online",
+    "pdf to word online",
+    "word to pdf online",
+    "jpg to pdf online",
+    "pdf to jpg online",
+    "rotate pdf online",
+    "protect pdf online",
+    "unlock pdf online",
+    "add watermark to pdf",
+    "esign pdf online",
+    "html to pdf online",
+    "ocr pdf online",
+    "organize pdf pages",
+    "pdf metadata editor",
+    "view pdf metadata",
+    "crop pdf online",
+    "page numbers pdf",
+    "ppt to pdf online",
+    "excel to pdf online",
+    "secure pdf processing",
+    "no watermark pdf",
+    "no signup pdf tools",
+    "fast pdf converter",
+    "business pdf software",
+    "student pdf tools",
+    "hr pdf tools",
+    "legal pdf tools",
+    "contract pdf tools",
+    "document automation",
+    "pdf workflow automation",
+    "ilovepdf alternative",
+    "smallpdf alternative",
+    "adobe acrobat online alternative",
+    "pdf24 tools alternative",
+    "dochub alternative",
+    "best pdf tools",
+    "pdf editor alternative",
+    "pdf utility website",
+    "cloud pdf tools",
+    "browser pdf tools",
+    "high quality pdf compression",
+    "target size pdf compression",
+    "combine pdf files free",
+    "extract pages from pdf",
+    "encrypt pdf with password",
+    "remove password from pdf",
+    "sign documents online free",
+    "convert images to pdf",
+    "convert pdf to editable word",
+  ],
+};
+
+export default function HomePage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="min-h-screen">
+      <Navbar />
+      <HeroSection />
+      <FeatureGrid />
+      <HowItWorks />
+      <TestimonialsSection />
+      <PricingSection />
+      <FAQSection />
+      <CTASection />
+      <Footer />
+    </main>
   );
 }

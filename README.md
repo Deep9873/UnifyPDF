@@ -1,36 +1,156 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# UnifyPDF
 
-## Getting Started
+> All-in-one PDF toolkit for modern teams. Merge, split, compress, convert, and edit PDFs with ease.
 
-First, run the development server:
+![Next.js](https://img.shields.io/badge/Next.js-14-black?style=flat-square&logo=next.js)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS-38bdf8?style=flat-square&logo=tailwindcss)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+
+## 🚀 Features
+
+### PDF Tools (17+)
+- **Merge PDF** — Combine multiple PDFs into one
+- **Split PDF** — Extract pages or split into multiple files
+- **Compress PDF** — Reduce file size with quality control
+- **PDF to Word** — Convert PDF to editable Word format
+- **PDF to JPG** — Convert pages to high-quality images
+- **JPG to PDF** — Convert images to PDF documents
+- **Word to PDF** — Convert text documents to PDF
+- **PowerPoint to PDF** — Convert presentations
+- **Excel to PDF** — Convert spreadsheets
+- **Rotate PDF** — Rotate pages to any angle
+- **Watermark** — Add text watermarks with opacity control
+- **Page Numbers** — Add customizable page numbers
+- **Protect PDF** — Encrypt with password
+- **Unlock PDF** — Remove password protection
+- **Organize Pages** — Reorder, delete, rearrange pages
+- **Edit Metadata** — Edit title, author, keywords
+- **eSign PDF** — Draw, type, or upload signatures
+
+### Platform Features
+- 🌓 Dark/Light theme toggle
+- 📱 Fully responsive (mobile-first)
+- 🔐 JWT authentication (Google OAuth ready)
+- 💳 Stripe subscription integration (placeholder)
+- 📊 Usage tracking dashboard
+- 🗑️ Auto-delete files after 30 minutes
+- ⚡ Rate limiting
+- 🔍 SEO optimized
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Frontend | Next.js 14 (App Router), TypeScript |
+| Styling | Tailwind CSS, Framer Motion |
+| Icons | Lucide React |
+| State | Zustand |
+| PDF Processing | pdf-lib, pdfjs-dist |
+| Database | PostgreSQL (Prisma ORM) |
+| Auth | JWT + Google OAuth |
+| Deployment | Vercel-compatible |
+
+## 📦 Setup
+
+### Prerequisites
+- Node.js 18+
+- PostgreSQL (optional, for full features)
+
+### Installation
 
 ```bash
+# Clone & install
+cd unifypdf
+npm install
+
+# Setup environment
+cp .env.example .env
+# Edit .env with your values
+
+# Generate Prisma client (if using DB)
+npx prisma generate
+
+# Run development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Environment Variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Copy `.env.example` to `.env` and configure:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable | Description |
+|----------|-------------|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | Secret key for JWT tokens |
+| `NEXT_PUBLIC_APP_URL` | Your app URL |
+| `STRIPE_SECRET_KEY` | Stripe API key (optional) |
 
-## Learn More
+For low-RAM production hosts (Oracle Free Tier), also set:
 
-To learn more about Next.js, take a look at the following resources:
+| Variable | Recommended |
+|----------|-------------|
+| `PROCESSING_MAX_CONCURRENCY` | `1` |
+| `PROCESSING_PRO_CONCURRENCY` | `1` |
+| `PROCESSING_FREE_CONCURRENCY` | `1` |
+| `PROCESSING_MAX_QUEUE_SIZE` | `25` |
+| `PROCESSING_QUEUE_TIMEOUT_MS` | `60000` |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 🏗️ Project Structure
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+unifypdf/
+├── prisma/
+│   └── schema.prisma          # Database schema
+├── src/
+│   ├── app/
+│   │   ├── api/               # API routes
+│   │   │   ├── auth/          # Auth endpoints
+│   │   │   ├── files/         # File upload
+│   │   │   └── process/       # Processing endpoint
+│   │   ├── auth/              # Auth pages
+│   │   ├── dashboard/         # User dashboard
+│   │   ├── tools/             # All tool pages
+│   │   │   ├── merge/
+│   │   │   ├── split/
+│   │   │   ├── compress/
+│   │   │   └── ...
+│   │   ├── pricing/
+│   │   ├── about/
+│   │   └── layout.tsx
+│   ├── components/
+│   │   ├── landing/           # Landing page sections
+│   │   ├── layout/            # Navbar, Footer
+│   │   ├── providers/         # Theme provider
+│   │   ├── tools/             # Tool components
+│   │   └── ui/                # Reusable UI
+│   └── lib/
+│       ├── constants.ts       # App config
+│       ├── store.ts           # Zustand stores
+│       └── utils.ts           # Utilities
+├── .env.example
+├── tailwind.config.ts
+└── package.json
+```
 
-## Deploy on Vercel
+## 🚀 Deployment (Vercel)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+# Install Vercel CLI
+npm i -g vercel
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# Deploy
+vercel
+
+# Or connect repo on vercel.com
+```
+
+## 📄 License
+
+MIT License — use freely for personal or commercial projects.
+
+## Admin Panel
+
+Enterprise admin panel documentation is available at:
+
+- `docs/ADMIN_PANEL.md`

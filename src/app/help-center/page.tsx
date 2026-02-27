@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo/metadata";
+import { SimpleContentPage } from "@/components/layout/simple-content-page";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return buildMetadata({
+    title: "Help Center - UnifyPDF",
+    description: "Get help with UnifyPDF tools, account setup, subscriptions, and troubleshooting guides.",
+    path: "/help-center",
+  });
+}
+
+export default function HelpCenterPage() {
+  return (
+    <SimpleContentPage
+      title="Help Center"
+      intro="Find support resources for tools, account management, and troubleshooting."
+      points={[
+        "Tool usage guides for merge, split, compress, convert, and sign.",
+        "Subscription and billing help for Free and Pro plans.",
+        "For unresolved issues, contact us on Instagram: https://instagram.com/unifypdf",
+      ]}
+    />
+  );
+}

@@ -1,0 +1,137 @@
+import { NextRequest, NextResponse } from "next/server";
+import { Prisma, ProcessingStatus, SubscriptionStatus } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { withAdminAuth } from "@/lib/admin/api";
+import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
+
+function startOfDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+export async function GET(req: NextRequest) {
+  return withAdminAuth(req, ADMIN_PERMISSIONS.dashboardRead, async () => {
+    const now = new Date();
+    const today = startOfDay(now);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const days = Math.max(7, Math.min(365, Number(req.nextUrl.searchParams.get("days") || 30)));
+    const rangeStart = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+    const [
+      totalUsers,
+      activeUsers,
+      newUsersToday,
+      totalFilesProcessed,
+      filesProcessedToday,
+      mostUsedTools,
+      revenueToday,
+      revenueMonth,
+      proSubscribers,
+      failedProcessingCount,
+      totalProcessingCount,
+      storageSummary,
+      apiUsageToday,
+      monthlyUserGrowth,
+      dailyRevenue,
+      toolDistribution,
+    ] = await Promise.all([
+      prisma.user.count(),
+      prisma.user.count({
+        where: {
+          OR: [{ lastSeenAt: { gte: new Date(now.getTime() - 15 * 60 * 1000) } }, { updatedAt: { gte: new Date(now.getTime() - 15 * 60 * 1000) } }],
+        },
+      }),
+      prisma.user.count({ where: { createdAt: { gte: today } } }),
+      prisma.processedFile.count({ where: { status: ProcessingStatus.COMPLETED } }),
+      prisma.processedFile.count({
+        where: { status: ProcessingStatus.COMPLETED, createdAt: { gte: today } },
+      }),
+      prisma.usageLog.groupBy({
+        by: ["tool"],
+        _count: { _all: true },
+        orderBy: { _count: { tool: "desc" } },
+        take: 8,
+      }),
+      prisma.payment.aggregate({
+        where: { status: "SUCCEEDED", createdAt: { gte: today } },
+        _sum: { amountCents: true },
+      }),
+      prisma.payment.aggregate({
+        where: { status: "SUCCEEDED", createdAt: { gte: monthStart } },
+        _sum: { amountCents: true },
+      }),
+      prisma.subscription.count({ where: { status: SubscriptionStatus.ACTIVE } }),
+      prisma.processedFile.count({ where: { status: ProcessingStatus.FAILED } }),
+      prisma.processedFile.count(),
+      prisma.processedFile.aggregate({
+        _sum: { fileSize: true },
+        _count: { _all: true },
+      }),
+      prisma.usageLog.count({ where: { createdAt: { gte: today } } }),
+      prisma.$queryRaw<Array<{ month: string; count: bigint }>>(Prisma.sql`
+        SELECT to_char(date_trunc('month',"createdAt"), 'YYYY-MM') AS month, COUNT(*)::bigint AS count
+        FROM users
+        WHERE "createdAt" >= ${rangeStart}
+        GROUP BY 1
+        ORDER BY 1 ASC
+      `),
+      prisma.$queryRaw<Array<{ day: string; revenue: bigint }>>(Prisma.sql`
+        SELECT to_char(date_trunc('day',"createdAt"), 'YYYY-MM-DD') AS day, COALESCE(SUM("amountCents"),0)::bigint AS revenue
+        FROM payments
+        WHERE "status" = 'SUCCEEDED' AND "createdAt" >= ${rangeStart}
+        GROUP BY 1
+        ORDER BY 1 ASC
+      `),
+      prisma.$queryRaw<Array<{ tool: string; count: bigint }>>(Prisma.sql`
+        SELECT "tool" AS tool, COUNT(*)::bigint AS count
+        FROM usage_logs
+        WHERE "createdAt" >= ${rangeStart}
+        GROUP BY 1
+        ORDER BY count DESC
+        LIMIT 10
+      `),
+    ]);
+
+    const freeUsers = await prisma.user.count({ where: { plan: "FREE" } });
+    const conversionRate = totalUsers === 0 ? 0 : (proSubscribers / totalUsers) * 100;
+    const errorRate = totalProcessingCount === 0 ? 0 : (failedProcessingCount / totalProcessingCount) * 100;
+
+    return NextResponse.json({
+      stats: {
+        totalUsers,
+        activeUsers,
+        newUsersToday,
+        totalFilesProcessed,
+        filesProcessedToday,
+        revenueTodayCents: revenueToday._sum.amountCents || 0,
+        revenueMonthCents: revenueMonth._sum.amountCents || 0,
+        proSubscribers,
+        freeUsers,
+        conversionRate: Number(conversionRate.toFixed(2)),
+        apiUsageToday,
+        failedProcessingCount,
+        errorRate: Number(errorRate.toFixed(2)),
+        storageUsedBytes: storageSummary._sum.fileSize || 0,
+        storageFileCount: storageSummary._count._all || 0,
+      },
+      mostUsedTools: mostUsedTools.map((item: { tool: string; _count: { _all: number } }) => ({
+        tool: item.tool,
+        count: item._count._all,
+      })),
+      charts: {
+        monthlyUserGrowth: monthlyUserGrowth.map((row: { month: string; count: bigint }) => ({
+          month: row.month,
+          users: Number(row.count),
+        })),
+        dailyRevenue: dailyRevenue.map((row: { day: string; revenue: bigint }) => ({
+          day: row.day,
+          revenueCents: Number(row.revenue),
+        })),
+        toolDistribution: toolDistribution.map((row: { tool: string; count: bigint }) => ({
+          tool: row.tool,
+          count: Number(row.count),
+        })),
+      },
+      generatedAt: new Date().toISOString(),
+    });
+  });
+}

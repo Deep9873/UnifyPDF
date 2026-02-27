@@ -1,0 +1,516 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "binary"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Plan {
+  FREE
+  PRO
+}
+
+enum AuthProvider {
+  EMAIL
+  GOOGLE
+}
+
+enum AdminRole {
+  NONE
+  SUPER_ADMIN
+  FINANCE_ADMIN
+  SUPPORT_ADMIN
+  CONTENT_ADMIN
+  DEVELOPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+  TRIALING
+  INCOMPLETE
+}
+
+enum PaymentStatus {
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PENDING
+}
+
+enum ProcessingStatus {
+  PROCESSING
+  COMPLETED
+  FAILED
+  DELETED
+}
+
+enum AnnouncementType {
+  INFO
+  WARNING
+  SUCCESS
+  CRITICAL
+}
+
+enum NotificationChannel {
+  EMAIL
+  PUSH
+  IN_APP
+}
+
+enum ScheduledTaskStatus {
+  ACTIVE
+  PAUSED
+  FAILED
+}
+
+enum SupportTicketStatus {
+  CREATED
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum SupportTicketSenderType {
+  USER
+  ADMIN
+}
+
+model User {
+  id                String       @id @default(cuid())
+  email             String       @unique
+  name              String?
+  password          String?
+  avatar            String?
+  provider          AuthProvider @default(EMAIL)
+  plan              Plan         @default(FREE)
+  status            UserStatus   @default(ACTIVE)
+  adminRole         AdminRole    @default(NONE)
+  country           String?
+  stripeId          String?
+  dailyUses         Int          @default(0)
+  dailyResetAt      DateTime     @default(now())
+  lastLoginAt       DateTime?
+  lastSeenAt        DateTime?
+  forceLogoutAt     DateTime?
+  isTwoFactorRequired Boolean    @default(false)
+  proExpiresAt      DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  files             ProcessedFile[]
+  sessions          Session[]
+  usageLogs         UsageLog[]
+  subscriptions     Subscription[]
+  payments          Payment[]
+  loginAttempts     LoginAttempt[]
+  auditLogs         AuditLog[]     @relation("AuditActor")
+  auditTargetLogs   AuditLog[]     @relation("AuditTarget")
+  apiKeys           ApiKey[]
+  campaigns         NotificationCampaign[] @relation("CampaignCreatedBy")
+  supportTickets    SupportTicket[]
+  supportMessages   SupportTicketMessage[] @relation("SupportTicketMessageSender")
+
+  @@map("users")
+  @@index([plan])
+  @@index([status])
+  @@index([adminRole])
+  @@index([createdAt])
+}
+
+model Session {
+  id              String   @id @default(cuid())
+  userId          String
+  token           String   @unique
+  expiresAt       DateTime
+  userAgent       String?
+  ipAddress       String?
+  revokedAt       DateTime?
+  impersonatedBy  String?
+  createdAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+  @@index([userId, expiresAt])
+}
+
+model ProcessedFile {
+  id              String           @id @default(cuid())
+  userId          String?
+  originalName    String
+  processedName   String?
+  toolUsed        String
+  fileSize        Int
+  processingMs    Int?
+  status          ProcessingStatus @default(PROCESSING)
+  errorMessage    String?
+  filePath        String?
+  expiresAt       DateTime
+  deletedAt       DateTime?
+  createdAt       DateTime         @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  lifecycleLogs FileLifecycleLog[]
+
+  @@map("processed_files")
+  @@index([toolUsed, createdAt])
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
+
+model UsageLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  tool      String
+  fileSize  Int
+  country   String?
+  device    String?
+  source    String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("usage_logs")
+  @@index([tool, createdAt])
+  @@index([userId, createdAt])
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  userId           String
+  stripeSubscriptionId String?        @unique
+  status           SubscriptionStatus @default(ACTIVE)
+  plan             Plan               @default(PRO)
+  amountCents      Int
+  currency         String             @default("usd")
+  startsAt         DateTime
+  endsAt           DateTime?
+  canceledAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+  @@index([status, createdAt])
+  @@index([userId, status])
+}
+
+model Payment {
+  id                 String        @id @default(cuid())
+  userId             String
+  stripePaymentIntentId String?    @unique
+  status             PaymentStatus @default(PENDING)
+  amountCents        Int
+  currency           String        @default("usd")
+  refundedAmountCents Int          @default(0)
+  failureReason      String?
+  paidAt             DateTime?
+  createdAt          DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
+
+model StripeWebhookLog {
+  id          String   @id @default(cuid())
+  eventId     String   @unique
+  eventType   String
+  status      String
+  error       String?
+  payload     Json?
+  createdAt   DateTime @default(now())
+
+  @@map("stripe_webhook_logs")
+  @@index([eventType, createdAt])
+}
+
+model LoginAttempt {
+  id          String   @id @default(cuid())
+  userId      String?
+  email       String?
+  ipAddress   String?
+  userAgent   String?
+  success     Boolean  @default(false)
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("login_attempts")
+  @@index([createdAt])
+  @@index([ipAddress, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String?
+  targetUserId String?
+  action      String
+  entity      String
+  entityId    String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  actor      User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  targetUser User? @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([entity, entityId])
+}
+
+model IpBlacklist {
+  id          String   @id @default(cuid())
+  ipAddress   String   @unique
+  reason      String?
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model ToolSetting {
+  id                      String   @id @default(cuid())
+  toolKey                 String   @unique
+  enabled                 Boolean  @default(true)
+  isBeta                  Boolean  @default(false)
+  maxFileSizeMb           Int      @default(50)
+  freeDailyLimit          Int      @default(10)
+  compressionPreset       String?
+  watermarkDefault        String?
+  seoDescription          String?
+  queuePriority           Int      @default(100)
+  updatedAt               DateTime @updatedAt
+}
+
+model RateLimitPolicy {
+  id                 String   @id @default(cuid())
+  tier               Plan     @unique
+  requestsPerMinute  Int
+  burst              Int
+  updatedAt          DateTime @updatedAt
+}
+
+model PricingPlan {
+  id               String   @id @default(cuid())
+  plan             Plan     @unique
+  amountCents      Int
+  currency         String   @default("usd")
+  interval         String   @default("month")
+  active           Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+}
+
+model Coupon {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  percentOff      Int?
+  amountOffCents  Int?
+  active          Boolean  @default(true)
+  maxRedemptions  Int?
+  redeemedCount   Int      @default(0)
+  expiresAt       DateTime?
+  createdAt       DateTime @default(now())
+}
+
+model FeatureFlag {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  enabled       Boolean  @default(false)
+  description   String?
+  rollout       Int      @default(100)
+  updatedAt     DateTime @updatedAt
+}
+
+model SystemSetting {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  value         Json
+  updatedAt     DateTime @updatedAt
+}
+
+model BlogPost {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  title         String
+  excerpt       String?
+  content       String
+  published     Boolean  @default(false)
+  publishedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model FaqItem {
+  id            String   @id @default(cuid())
+  question      String
+  answer        String
+  sortOrder     Int      @default(0)
+  active        Boolean  @default(true)
+}
+
+model Testimonial {
+  id            String   @id @default(cuid())
+  name          String
+  role          String?
+  company       String?
+  content       String
+  rating        Int      @default(5)
+  active        Boolean  @default(true)
+}
+
+model SiteContent {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  value         Json
+  updatedAt     DateTime @updatedAt
+}
+
+model Announcement {
+  id            String            @id @default(cuid())
+  title         String
+  body          String
+  type          AnnouncementType  @default(INFO)
+  active        Boolean           @default(true)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  createdAt     DateTime          @default(now())
+}
+
+model NotificationCampaign {
+  id            String              @id @default(cuid())
+  createdById   String?
+  segment       String
+  subject       String
+  body          String
+  channel       NotificationChannel
+  sentAt        DateTime?
+  createdAt     DateTime            @default(now())
+
+  createdBy User? @relation("CampaignCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  deliveryLogs EmailDeliveryLog[]
+}
+
+model EmailDeliveryLog {
+  id            String   @id @default(cuid())
+  campaignId    String
+  recipient     String
+  status        String
+  error         String?
+  createdAt     DateTime @default(now())
+
+  campaign NotificationCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+}
+
+model ApiKey {
+  id            String   @id @default(cuid())
+  userId        String
+  name          String
+  keyHash       String   @unique
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ScheduledTask {
+  id            String              @id @default(cuid())
+  name          String              @unique
+  cron          String
+  status        ScheduledTaskStatus @default(ACTIVE)
+  lastRunAt     DateTime?
+  nextRunAt     DateTime?
+  metadata      Json?
+  updatedAt     DateTime            @updatedAt
+}
+
+model SystemMetric {
+  id            String   @id @default(cuid())
+  key           String
+  value         Float
+  tags          Json?
+  collectedAt   DateTime @default(now())
+
+  @@index([key, collectedAt])
+}
+
+model FileLifecycleLog {
+  id            String   @id @default(cuid())
+  fileId        String
+  event         String
+  details       Json?
+  createdAt     DateTime @default(now())
+
+  file ProcessedFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([fileId, createdAt])
+}
+
+model SupportTicket {
+  id        String              @id @default(cuid())
+  userId    String
+  subject   String
+  status    SupportTicketStatus @default(CREATED)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  user     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages SupportTicketMessage[]
+
+  @@map("support_tickets")
+  @@index([userId, createdAt])
+  @@index([status, updatedAt])
+}
+
+model SupportTicketMessage {
+  id           String                  @id @default(cuid())
+  ticketId     String
+  senderType   SupportTicketSenderType
+  senderUserId String?
+  body         String
+  readByUserAt DateTime?
+  readByAdminAt DateTime?
+  createdAt    DateTime                @default(now())
+
+  ticket      SupportTicket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderUser  User?                     @relation("SupportTicketMessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+  attachments SupportTicketAttachment[]
+
+  @@map("support_ticket_messages")
+  @@index([ticketId, createdAt])
+  @@index([senderType, createdAt])
+  @@index([readByUserAt])
+  @@index([readByAdminAt])
+}
+
+model SupportTicketAttachment {
+  id           String   @id @default(cuid())
+  messageId    String
+  originalName String
+  mimeType     String
+  sizeBytes    Int
+  filePath     String
+  createdAt    DateTime @default(now())
+
+  message SupportTicketMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@map("support_ticket_attachments")
+  @@index([messageId])
+  @@index([createdAt])
+}
