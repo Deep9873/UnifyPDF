@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { ComparisonTemplate } from "@/components/seo/comparison-template";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "Best Alternative to iLovePDF - UnifyPDF Comparison",
     description: "Looking for the best iLovePDF alternative? Compare speed, security, pricing, and file limits with UnifyPDF for teams and power users.",
     path: "/best-alternative-to-ilovepdf",

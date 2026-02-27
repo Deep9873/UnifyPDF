@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { PersonaLanding } from "@/components/seo/persona-landing";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "PDF Tools for Students - Fast, Free, Secure | UnifyPDF",
     description:
       "PDF tools built for students: merge, compress, convert, and sign assignments quickly with secure online processing and no complicated setup.",

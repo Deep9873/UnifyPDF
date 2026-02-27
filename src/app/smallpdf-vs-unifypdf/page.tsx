@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { ComparisonTemplate } from "@/components/seo/comparison-template";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "Smallpdf vs UnifyPDF - Full Feature Comparison",
     description: "Smallpdf vs UnifyPDF comparison for speed, security, file limits, and pricing. Choose the best PDF workflow platform for your personal or team use.",
     path: "/smallpdf-vs-unifypdf",

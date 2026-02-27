@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { SimpleContentPage } from "@/components/layout/simple-content-page";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "Help Center - UnifyPDF",
     description: "Get help with UnifyPDF tools, account setup, subscriptions, and troubleshooting guides.",
     path: "/help-center",

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Instagram } from "lucide-react";
 
 type TicketSummary = {
   id: string;
@@ -44,7 +44,6 @@ function formatSize(bytes: number): string {
 }
 
 export function ContactTicketClient() {
-  const router = useRouter();
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [tickets, setTickets] = useState<TicketSummary[]>([]);
@@ -59,6 +58,21 @@ export function ContactTicketClient() {
   const [followupFiles, setFollowupFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+
+  const handleFileSelection = (filesList: FileList | null, mode: "new" | "followup") => {
+    const files = Array.from(filesList || []).filter((file) => file.size > 0);
+    if (files.length > 2) {
+      setFileError("Maximum 2 image attachments allowed.");
+      if (mode === "new") setNewFiles([]);
+      if (mode === "followup") setFollowupFiles([]);
+      return;
+    }
+
+    setFileError(null);
+    if (mode === "new") setNewFiles(files);
+    if (mode === "followup") setFollowupFiles(files);
+  };
 
   const checkAuth = async () => {
     try {
@@ -146,7 +160,7 @@ export function ContactTicketClient() {
       const form = new FormData();
       form.append("subject", subject);
       form.append("message", message);
-      newFiles.slice(0, 2).forEach((file) => form.append("attachments", file));
+      newFiles.forEach((file) => form.append("attachments", file));
 
       const res = await fetch("/api/support/tickets", {
         method: "POST",
@@ -178,7 +192,7 @@ export function ContactTicketClient() {
     try {
       const form = new FormData();
       form.append("message", followupMessage);
-      followupFiles.slice(0, 2).forEach((file) => form.append("attachments", file));
+      followupFiles.forEach((file) => form.append("attachments", file));
       const res = await fetch(`/api/support/tickets/${selectedId}/messages`, {
         method: "POST",
         credentials: "include",
@@ -201,25 +215,30 @@ export function ContactTicketClient() {
   if (authed === false) {
     return (
       <div className="mx-auto max-w-4xl px-4 pb-16 pt-28 sm:px-6 lg:px-8">
-        <h1 className="text-4xl font-black text-slate-900">Contact and Support</h1>
-        <p className="mt-4 text-slate-600">
-          Support ticket system use karne ke liye login required hai. Aap direct Instagram par bhi contact kar sakte ho.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <button
-            onClick={() => router.push("/auth/login")}
-            className="rounded-xl bg-[linear-gradient(to_right,#432371,#faae7b)] px-5 py-3 text-sm font-semibold text-white"
-          >
-            Login to Raise Ticket
-          </button>
+        <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+          <h1 className="text-4xl font-black text-slate-900">Contact Support</h1>
+          <p className="mt-4 text-slate-600">
+            For support, message us directly on Instagram. Ticket system is available for logged-in users only.
+          </p>
           <Link
             href="https://instagram.com/unifypdf"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700"
+            className="mt-7 inline-flex items-center gap-2 rounded-xl bg-[linear-gradient(to_right,#432371,#faae7b)] px-5 py-3 text-sm font-semibold text-white"
           >
-            Message on Instagram
+            <Instagram className="h-4 w-4" />
+            Contact @unifypdf
           </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (authed === null) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 pb-16 pt-28 sm:px-6 lg:px-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+          Loading support dashboard...
         </div>
       </div>
     );
@@ -284,7 +303,7 @@ export function ContactTicketClient() {
           type="file"
           accept="image/*"
           multiple
-          onChange={(e) => setNewFiles(Array.from(e.target.files || []).slice(0, 2))}
+          onChange={(e) => handleFileSelection(e.target.files, "new")}
           className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
         />
         {newFiles.length > 0 && (
@@ -303,6 +322,11 @@ export function ContactTicketClient() {
         {error && (
           <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
             {error}
+          </p>
+        )}
+        {fileError && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+            {fileError}
           </p>
         )}
 
@@ -355,7 +379,7 @@ export function ContactTicketClient() {
                   type="file"
                   accept="image/*"
                   multiple
-                  onChange={(e) => setFollowupFiles(Array.from(e.target.files || []).slice(0, 2))}
+                  onChange={(e) => handleFileSelection(e.target.files, "followup")}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                 />
                 {followupFiles.length > 0 && (
@@ -378,4 +402,3 @@ export function ContactTicketClient() {
     </div>
   );
 }
-

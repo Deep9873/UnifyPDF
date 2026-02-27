@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BLOG_ENTRIES } from "@/lib/seo/blog";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const meta = buildMetadata({
+  const meta = await buildMetadataWithOverrides({
     title: "UnifyPDF Blog - PDF Guides, Tutorials, and Comparisons",
     description:
       "Read practical guides on merge, split, compress, convert, secure, and sign PDF workflows. SEO-friendly tutorials for teams, students, legal, and HR users.",
@@ -51,4 +51,3 @@ export default function BlogIndexPage() {
     </main>
   );
 }
-

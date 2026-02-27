@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-    title: "Privacy Policy - UnifyPDF PDF Tools",
-    description: "Privacy policy for UnifyPDF covering file handling, account data, security controls, retention, and your data rights.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+    return buildMetadataWithOverrides({
+        title: "Privacy Policy - UnifyPDF PDF Tools",
+        description: "Privacy policy for UnifyPDF covering file handling, account data, security controls, retention, and your data rights.",
+        path: "/privacy",
+    });
+}
 
 export default function PrivacyPage() {
     return (

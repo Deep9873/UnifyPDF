@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "Sitemap - UnifyPDF",
     description: "Browse all main pages, tools, blog articles, and resources in the UnifyPDF sitemap.",
     path: "/sitemap",

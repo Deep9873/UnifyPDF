@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { PersonaLanding } from "@/components/seo/persona-landing";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "PDF Tools for Legal Professionals - Secure and Accurate",
     description:
       "Legal-grade PDF workflows for case files, contracts, and exhibits. Merge, protect, and sign with secure processing designed for professional teams.",

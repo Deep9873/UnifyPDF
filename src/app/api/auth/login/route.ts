@@ -3,11 +3,19 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { signJwt } from "@/lib/auth/jwt";
 import { UserStatus } from "@prisma/client";
+import {
+    isSafeForAuthFields,
+    isValidEmail,
+    normalizeEmail,
+    normalizePassword,
+} from "@/lib/auth/input-validation";
 
 // POST /api/auth/login
 export async function POST(req: NextRequest) {
     try {
-        const { email, password } = await req.json();
+        const payload = await req.json().catch(() => null);
+        const email = normalizeEmail(payload?.email);
+        const password = normalizePassword(payload?.password);
 
         if (!email || !password) {
             return NextResponse.json(
@@ -16,7 +24,21 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        const normalizedEmail = String(email).toLowerCase().trim();
+        if (!isValidEmail(email) || !isSafeForAuthFields(email)) {
+            return NextResponse.json(
+                { error: "Please enter a valid email address." },
+                { status: 400 }
+            );
+        }
+
+        if (password.length < 1 || password.length > 128) {
+            return NextResponse.json(
+                { error: "Invalid password input." },
+                { status: 400 }
+            );
+        }
+
+        const normalizedEmail = email;
         const user = await prisma.user.findUnique({
             where: { email: normalizedEmail },
         });

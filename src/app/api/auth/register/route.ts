@@ -4,15 +4,39 @@ import { prisma } from "@/lib/prisma";
 import { signJwt } from "@/lib/auth/jwt";
 import { isDisposableEmail } from "@/lib/auth/disposable-email";
 import { AdminRole, AuthProvider, Plan, UserStatus } from "@prisma/client";
+import {
+    isSafeForAuthFields,
+    isValidEmail,
+    normalizeEmail,
+    normalizeName,
+    normalizePassword,
+} from "@/lib/auth/input-validation";
 
 // POST /api/auth/register
 export async function POST(req: NextRequest) {
     try {
-        const { email, password, name } = await req.json();
+        const payload = await req.json().catch(() => null);
+        const email = normalizeEmail(payload?.email);
+        const password = normalizePassword(payload?.password);
+        const name = normalizeName(payload?.name);
 
         if (!email || !password || !name) {
             return NextResponse.json(
                 { error: "Email, password, and name are required" },
+                { status: 400 }
+            );
+        }
+
+        if (!isValidEmail(email) || !isSafeForAuthFields(email)) {
+            return NextResponse.json(
+                { error: "Please enter a valid email address." },
+                { status: 400 }
+            );
+        }
+
+        if (!isSafeForAuthFields(name) || name.length < 2 || name.length > 80) {
+            return NextResponse.json(
+                { error: "Name must be between 2 and 80 characters." },
                 { status: 400 }
             );
         }
@@ -23,8 +47,14 @@ export async function POST(req: NextRequest) {
                 { status: 400 }
             );
         }
+        if (password.length > 128) {
+            return NextResponse.json(
+                { error: "Password is too long." },
+                { status: 400 }
+            );
+        }
 
-        const normalizedEmail = String(email).toLowerCase().trim();
+        const normalizedEmail = email;
         if (isDisposableEmail(normalizedEmail)) {
             return NextResponse.json(
                 { error: "Temporary/disposable email addresses are not allowed." },
@@ -48,7 +78,7 @@ export async function POST(req: NextRequest) {
         const user = await prisma.user.create({
             data: {
                 email: normalizedEmail,
-                name: String(name).trim(),
+                name,
                 password: hashedPassword,
                 provider: AuthProvider.EMAIL,
                 plan: Plan.FREE,

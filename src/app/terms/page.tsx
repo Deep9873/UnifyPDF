@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-    title: "Terms of Service - UnifyPDF PDF Tools",
-    description: "Terms governing use of UnifyPDF tools, subscriptions, account responsibilities, and service limitations.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+    return buildMetadataWithOverrides({
+        title: "Terms of Service - UnifyPDF PDF Tools",
+        description: "Terms governing use of UnifyPDF tools, subscriptions, account responsibilities, and service limitations.",
+        path: "/terms",
+    });
+}
 
 export default function TermsPage() {
     return (

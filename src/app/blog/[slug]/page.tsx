@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { BLOG_ENTRIES, BLOG_MAP } from "@/lib/seo/blog";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { BlogTemplate } from "@/components/seo/blog-template";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const post = BLOG_MAP.get(slug);
   if (!post) return { title: "Blog - UnifyPDF", robots: { index: false, follow: false } };
-  const meta = buildMetadata({
+  const meta = await buildMetadataWithOverrides({
     title: post.title,
     description: post.description,
     path: `/blog/${post.slug}`,

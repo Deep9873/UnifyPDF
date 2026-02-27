@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { Shield, Zap, Globe, Heart } from "lucide-react";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-    title: "About UnifyPDF - Fast, Secure Online PDF Tools Platform",
-    description: "Learn about UnifyPDF mission, security model, product philosophy, and how we build high-performance online PDF tools for modern teams.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+    return buildMetadataWithOverrides({
+        title: "About UnifyPDF - Fast, Secure Online PDF Tools Platform",
+        description: "Learn about UnifyPDF mission, security model, product philosophy, and how we build high-performance online PDF tools for modern teams.",
+        path: "/about",
+    });
+}
 
 const values = [
     {

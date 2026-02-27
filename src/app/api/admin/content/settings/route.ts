@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
 import { createAuditLog } from "@/lib/admin/audit";
+import { revalidatePath } from "next/cache";
 
 export async function GET(req: NextRequest) {
   return withAdminAuth(req, ADMIN_PERMISSIONS.contentRead, async () => {
@@ -13,7 +14,31 @@ export async function GET(req: NextRequest) {
       prisma.testimonial.findMany({ orderBy: { name: "asc" } }),
       prisma.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
     ]);
-    return NextResponse.json({ siteContent, posts, faqs, testimonials, announcements });
+    const pageSeo = siteContent
+      .filter((item) => item.key.startsWith("seo:/"))
+      .map((item) => {
+        const value = item.value as Record<string, unknown>;
+        const keywordsRaw = value?.keywords;
+        const keywords = Array.isArray(keywordsRaw)
+          ? keywordsRaw.map((k) => String(k || "").trim()).filter(Boolean)
+          : typeof keywordsRaw === "string"
+          ? keywordsRaw.split(",").map((k) => k.trim()).filter(Boolean)
+          : [];
+
+        return {
+          key: item.key,
+          path: item.key.replace(/^seo:/, ""),
+          title: typeof value?.title === "string" ? value.title : "",
+          description: typeof value?.description === "string" ? value.description : "",
+          keywords,
+          noindex: Boolean(value?.noindex),
+          nofollow: Boolean(value?.nofollow),
+          canonicalPath: typeof value?.canonicalPath === "string" ? value.canonicalPath : "",
+          updatedAt: item.updatedAt,
+        };
+      });
+
+    return NextResponse.json({ siteContent, pageSeo, posts, faqs, testimonials, announcements });
   });
 }
 
@@ -32,6 +57,52 @@ export async function PUT(req: NextRequest) {
         create: { key: body.key, value: body.value ?? {} },
         update: { value: body.value ?? {} },
       });
+    } else if (entity === "pageSeo") {
+      const path = String(body.path || "").trim();
+      if (!path.startsWith("/")) {
+        return NextResponse.json(
+          { error: "path must start with / (example: /pricing)." },
+          { status: 400 }
+        );
+      }
+
+      const key = `seo:${path.replace(/\/+$/, "") || "/"}`;
+      const rawKeywords = body.keywords;
+      const keywords = Array.isArray(rawKeywords)
+        ? rawKeywords.map((k: unknown) => String(k || "").trim()).filter(Boolean)
+        : String(rawKeywords || "")
+            .split(",")
+            .map((k) => k.trim())
+            .filter(Boolean);
+
+      data = await prisma.siteContent.upsert({
+        where: { key },
+        create: {
+          key,
+          value: {
+            title: String(body.title || "").trim(),
+            description: String(body.description || "").trim(),
+            keywords,
+            noindex: Boolean(body.noindex),
+            nofollow: Boolean(body.nofollow),
+            canonicalPath: String(body.canonicalPath || "").trim() || null,
+          },
+        },
+        update: {
+          value: {
+            title: String(body.title || "").trim(),
+            description: String(body.description || "").trim(),
+            keywords,
+            noindex: Boolean(body.noindex),
+            nofollow: Boolean(body.nofollow),
+            canonicalPath: String(body.canonicalPath || "").trim() || null,
+          },
+        },
+      });
+      revalidatePath(path);
+      if (path === "/") {
+        revalidatePath("/", "layout");
+      }
     } else if (entity === "blogPost") {
       data = await prisma.blogPost.upsert({
         where: { slug: body.slug },

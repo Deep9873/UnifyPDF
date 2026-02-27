@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { SITE_URL, TOOL_SEO_MAP, type ToolSeoEntry } from "@/lib/seo/config";
+import { prisma } from "@/lib/prisma";
 
 type BuildMetadataArgs = {
   title: string;
@@ -11,12 +12,75 @@ type BuildMetadataArgs = {
   keywords?: string[];
 };
 
+type SeoOverride = {
+  title?: string;
+  description?: string;
+  keywords?: string[];
+  noindex?: boolean;
+  nofollow?: boolean;
+  canonicalPath?: string;
+};
+
 export function absoluteUrl(path: string) {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
   return `${SITE_URL}${cleanPath}`;
 }
 
-export function buildMetadata(args: BuildMetadataArgs): Metadata {
+function normalizePath(path: string): string {
+  if (!path) return "/";
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  return normalized.replace(/\/+$/, "") || "/";
+}
+
+function parseKeywords(value: unknown): string[] | undefined {
+  if (Array.isArray(value)) {
+    return value
+      .map((x) => String(x || "").trim())
+      .filter(Boolean);
+  }
+  if (typeof value === "string") {
+    return value
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+  }
+  return undefined;
+}
+
+async function getPageSeoOverride(path: string): Promise<SeoOverride | null> {
+  try {
+    const key = `seo:${normalizePath(path)}`;
+    const row = await prisma.siteContent.findUnique({
+      where: { key },
+      select: { value: true },
+    });
+    if (!row || !row.value || typeof row.value !== "object" || Array.isArray(row.value)) {
+      return null;
+    }
+
+    const raw = row.value as Record<string, unknown>;
+    const title = typeof raw.title === "string" ? raw.title.trim() : undefined;
+    const description = typeof raw.description === "string" ? raw.description.trim() : undefined;
+    const keywords = parseKeywords(raw.keywords);
+    const canonicalPath =
+      typeof raw.canonicalPath === "string" && raw.canonicalPath.trim()
+        ? normalizePath(raw.canonicalPath)
+        : undefined;
+
+    return {
+      title: title || undefined,
+      description: description || undefined,
+      keywords,
+      noindex: Boolean(raw.noindex),
+      nofollow: Boolean(raw.nofollow),
+      canonicalPath,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function buildStaticMetadata(args: BuildMetadataArgs): Metadata {
   const canonical = absoluteUrl(args.path);
   const ogTitle = args.ogTitle || args.title;
   const ogDescription = args.ogDescription || args.description;
@@ -68,10 +132,43 @@ export function buildMetadata(args: BuildMetadataArgs): Metadata {
   };
 }
 
-export function buildToolMetadataBySlug(slug: string): Metadata | null {
+export function buildMetadata(args: BuildMetadataArgs): Metadata {
+  return buildStaticMetadata(args);
+}
+
+export async function buildMetadataWithOverrides(args: BuildMetadataArgs): Promise<Metadata> {
+  const override = await getPageSeoOverride(args.path);
+  const merged: BuildMetadataArgs = {
+    ...args,
+    path: override?.canonicalPath || args.path,
+    title: override?.title || args.title,
+    description: override?.description || args.description,
+    keywords: override?.keywords?.length ? override.keywords : args.keywords,
+  };
+
+  const metadata = buildStaticMetadata(merged);
+  if (override?.noindex || override?.nofollow) {
+    metadata.robots = {
+      index: !override.noindex,
+      follow: !override.nofollow,
+      nocache: false,
+      googleBot: {
+        index: !override.noindex,
+        follow: !override.nofollow,
+        "max-video-preview": -1,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+      },
+    };
+  }
+
+  return metadata;
+}
+
+export async function buildToolMetadataBySlug(slug: string): Promise<Metadata | null> {
   const entry = TOOL_SEO_MAP.get(slug);
   if (!entry) return null;
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: entry.title,
     description: entry.description,
     path: `/${entry.slug}`,

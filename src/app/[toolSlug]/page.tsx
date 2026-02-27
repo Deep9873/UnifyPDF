@@ -10,7 +10,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { toolSlug } = await params;
-  const meta = buildToolMetadataBySlug(toolSlug);
+  const meta = await buildToolMetadataBySlug(toolSlug);
   if (!meta) {
     return {
       title: "Page Not Found - UnifyPDF",
@@ -30,4 +30,3 @@ export default async function ToolLandingPage({ params }: Props) {
   if (!tool) notFound();
   return <ToolSeoPage tool={tool} />;
 }
-

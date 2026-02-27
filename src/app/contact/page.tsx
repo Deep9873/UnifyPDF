@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { ContactTicketClient } from "@/components/support/contact-ticket-client";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "Contact and Support Tickets - UnifyPDF",
     description:
       "Create support tickets for UnifyPDF tools, track updates, and share screenshots with our support team.",

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "Compress PDF Without Losing Quality - Practical Guide",
     description: "Compress PDF without losing quality using target-size strategy and tuned presets. Learn how to balance readability and output size for real workflows.",
     path: "/compress-pdf-without-losing-quality",

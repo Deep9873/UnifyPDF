@@ -14,62 +14,80 @@ function sanitizeBody(value: string): string {
   return value.replace(/\r/g, "").trim();
 }
 
+function isMissingTableError(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2021"
+  );
+}
+
 export async function GET(req: NextRequest) {
   const auth = await getUserFromSession(req);
   if (!auth.ok) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
-
-  const tickets = await prisma.supportTicket.findMany({
-    where: { userId: auth.user.id },
-    orderBy: { updatedAt: "desc" },
-    select: {
-      id: true,
-      subject: true,
-      status: true,
-      createdAt: true,
-      updatedAt: true,
-      messages: {
-        select: {
-          id: true,
-          senderType: true,
-          body: true,
-          createdAt: true,
-          readByUserAt: true,
+  try {
+    const tickets = await prisma.supportTicket.findMany({
+      where: { userId: auth.user.id },
+      orderBy: { updatedAt: "desc" },
+      select: {
+        id: true,
+        subject: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        messages: {
+          select: {
+            id: true,
+            senderType: true,
+            body: true,
+            createdAt: true,
+            readByUserAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+          take: 1,
         },
-        orderBy: { createdAt: "desc" },
-        take: 1,
-      },
-      _count: {
-        select: {
-          messages: {
-            where: {
-              senderType: SupportTicketSenderType.ADMIN,
-              readByUserAt: null,
+        _count: {
+          select: {
+            messages: {
+              where: {
+                senderType: SupportTicketSenderType.ADMIN,
+                readByUserAt: null,
+              },
             },
           },
         },
       },
-    },
-  });
+    });
 
-  return NextResponse.json({
-    tickets: tickets.map((ticket) => ({
-      id: ticket.id,
-      subject: ticket.subject,
-      status: ticket.status,
-      createdAt: ticket.createdAt,
-      updatedAt: ticket.updatedAt,
-      unreadCount: ticket._count.messages,
-      lastMessage: ticket.messages[0]
-        ? {
-            senderType: ticket.messages[0].senderType,
-            body: ticket.messages[0].body,
-            createdAt: ticket.messages[0].createdAt,
-          }
-        : null,
-    })),
-  });
+    return NextResponse.json({
+      tickets: tickets.map((ticket) => ({
+        id: ticket.id,
+        subject: ticket.subject,
+        status: ticket.status,
+        createdAt: ticket.createdAt,
+        updatedAt: ticket.updatedAt,
+        unreadCount: ticket._count.messages,
+        lastMessage: ticket.messages[0]
+          ? {
+              senderType: ticket.messages[0].senderType,
+              body: ticket.messages[0].body,
+              createdAt: ticket.messages[0].createdAt,
+            }
+          : null,
+      })),
+    });
+  } catch (error) {
+    if (isMissingTableError(error)) {
+      return NextResponse.json(
+        { error: "Support system is initializing. Please retry in a moment." },
+        { status: 503 }
+      );
+    }
+    throw error;
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -140,4 +158,3 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ success: true, ticketId: ticket.id });
 }
-

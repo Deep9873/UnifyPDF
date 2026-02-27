@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { SupportTicketSenderType, SupportTicketStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
-import { parseTicketAttachmentFiles, saveTicketAttachments } from "@/lib/support/tickets";
+import {
+  MAX_TICKET_ATTACHMENTS,
+  parseTicketAttachmentFiles,
+  saveTicketAttachments,
+} from "@/lib/support/tickets";
 
 export const runtime = "nodejs";
 
@@ -57,6 +61,22 @@ export async function POST(
     return NextResponse.json({ error: "Invalid attachments." }, { status: 400 });
   }
 
+  if (files.length > 0) {
+    const existingAttachmentCount = await prisma.supportTicketAttachment.count({
+      where: {
+        message: {
+          ticketId: ticket.id,
+        },
+      },
+    });
+    if (existingAttachmentCount + files.length > MAX_TICKET_ATTACHMENTS) {
+      return NextResponse.json(
+        { error: "Maximum 2 images allowed per ticket." },
+        { status: 400 }
+      );
+    }
+  }
+
   const attachments = await saveTicketAttachments(files, ticket.id);
   await prisma.$transaction([
     prisma.supportTicketMessage.create({
@@ -87,4 +107,3 @@ export async function POST(
 
   return NextResponse.json({ success: true });
 }
-

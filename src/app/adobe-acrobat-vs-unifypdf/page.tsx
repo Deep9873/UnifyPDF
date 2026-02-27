@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { ComparisonTemplate } from "@/components/seo/comparison-template";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "Adobe Acrobat Online vs UnifyPDF - Comparison",
     description: "Adobe Acrobat Online vs UnifyPDF: compare performance, cost, and practical workflow controls for daily PDF operations and team environments.",
     path: "/adobe-acrobat-vs-unifypdf",

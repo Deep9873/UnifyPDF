@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "How to Merge PDF Online Free - Step-by-Step Guide",
     description: "Learn how to merge PDF online free with secure processing and clean output. Step-by-step guide with tips for quality, speed, and team workflow.",
     path: "/how-to-merge-pdf-online-free",

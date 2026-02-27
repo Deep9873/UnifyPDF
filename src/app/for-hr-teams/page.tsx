@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { PersonaLanding } from "@/components/seo/persona-landing";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "PDF Tools for HR Teams - Hiring and Docs Automation",
     description:
       "HR-focused PDF tools for onboarding, policy signatures, and secure candidate document handling. Simplify high-volume HR workflows online.",

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { PersonaLanding } from "@/components/seo/persona-landing";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "PDF Tools for Businesses - Secure Team Workflows",
     description:
       "Business-ready PDF stack for operations, sales, and support teams. Merge, compress, convert, and protect documents with reliable processing.",

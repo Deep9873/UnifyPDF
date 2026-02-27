@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { PricingSection } from "@/components/landing/sections";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-    title: "Pricing - UnifyPDF",
-    description: "Simple, transparent pricing. Start free, upgrade when you need more power.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+    return buildMetadataWithOverrides({
+        title: "Pricing - UnifyPDF",
+        description: "Simple, transparent pricing. Start free, upgrade when you need more power.",
+        path: "/pricing",
+    });
+}
 
 export default function PricingPage() {
     return (

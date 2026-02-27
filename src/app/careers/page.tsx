@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { buildMetadata } from "@/lib/seo/metadata";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { SimpleContentPage } from "@/components/layout/simple-content-page";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadata({
+  return buildMetadataWithOverrides({
     title: "Careers - UnifyPDF (Currently Not Hiring)",
     description:
       "Careers at UnifyPDF. We are currently not hiring. Follow us on Instagram for future openings in product, engineering, and growth.",

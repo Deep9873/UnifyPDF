@@ -3,11 +3,15 @@ import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { ToolsGrid } from "./tools-grid";
 import { PDF_TOOLS } from "@/lib/constants";
+import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = {
-    title: "All PDF Tools - UnifyPDF",
-    description: `Browse all ${PDF_TOOLS.length}+ free online PDF tools. Merge, split, compress, convert, secure, edit, and CAD-ready workflows.`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+    return buildMetadataWithOverrides({
+        title: "All PDF Tools - UnifyPDF",
+        description: `Browse all ${PDF_TOOLS.length}+ free online PDF tools. Merge, split, compress, convert, secure, edit, and CAD-ready workflows.`,
+        path: "/tools",
+    });
+}
 
 export default function ToolsPage() {
     return (
