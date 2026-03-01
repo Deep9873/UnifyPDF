@@ -10,32 +10,40 @@ export type DbBlogPost = {
 };
 
 export async function getPublishedDbBlogPosts(): Promise<DbBlogPost[]> {
-  return prisma.blogPost.findMany({
-    where: { published: true },
-    orderBy: [{ publishedAt: "desc" }, { updatedAt: "desc" }],
-    select: {
-      slug: true,
-      title: true,
-      excerpt: true,
-      content: true,
-      publishedAt: true,
-      updatedAt: true,
-    },
-  });
+  try {
+    return await prisma.blogPost.findMany({
+      where: { published: true },
+      orderBy: [{ publishedAt: "desc" }, { updatedAt: "desc" }],
+      select: {
+        slug: true,
+        title: true,
+        excerpt: true,
+        content: true,
+        publishedAt: true,
+        updatedAt: true,
+      },
+    });
+  } catch {
+    return [];
+  }
 }
 
 export async function getPublishedDbBlogPostBySlug(slug: string): Promise<DbBlogPost | null> {
-  return prisma.blogPost.findFirst({
-    where: { slug, published: true },
-    select: {
-      slug: true,
-      title: true,
-      excerpt: true,
-      content: true,
-      publishedAt: true,
-      updatedAt: true,
-    },
-  });
+  try {
+    return await prisma.blogPost.findFirst({
+      where: { slug, published: true },
+      select: {
+        slug: true,
+        title: true,
+        excerpt: true,
+        content: true,
+        publishedAt: true,
+        updatedAt: true,
+      },
+    });
+  } catch {
+    return null;
+  }
 }
 
 export function excerptFromContent(content: string): string {
