@@ -6,6 +6,25 @@ import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
 import { createAuditLog } from "@/lib/admin/audit";
 import { computeDaysLeft } from "@/lib/subscription/pro-expiry";
 
+type ProUserRow = {
+  id: string;
+  email: string;
+  name: string | null;
+  proExpiresAt: Date | null;
+  updatedAt: Date;
+  subscriptions: Array<{
+    endsAt: Date | null;
+    createdAt: Date;
+  }>;
+};
+
+type SubscriptionListItem = {
+  endsAt: Date | null;
+  user: {
+    proExpiresAt: Date | null;
+  };
+};
+
 function parseDateValue(value: string, asEndOfDay: boolean): Date {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return new Date(`${value}T${asEndOfDay ? "23:59:59.999" : "00:00:00.000"}Z`);
@@ -98,10 +117,13 @@ export async function GET(req: NextRequest) {
     ]);
 
     const nowMs = Date.now();
-    const proUsers = proUsersRaw.map((user) => {
-      const hasIndefinite = user.subscriptions.some((sub) => !sub.endsAt);
+    const proUsers = (proUsersRaw as ProUserRow[]).map((user: ProUserRow) => {
+      const hasIndefinite = user.subscriptions.some(
+        (sub: ProUserRow["subscriptions"][number]) => !sub.endsAt
+      );
       const latestActiveExpiry = user.subscriptions.find(
-        (sub) => sub.endsAt && sub.endsAt.getTime() > nowMs
+        (sub: ProUserRow["subscriptions"][number]) =>
+          Boolean(sub.endsAt && sub.endsAt.getTime() > nowMs)
       )?.endsAt || null;
       const effectiveExpiry = hasIndefinite
         ? null
@@ -122,7 +144,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({
-      items: items.map((sub) => ({
+      items: items.map((sub: SubscriptionListItem) => ({
         ...sub,
         daysLeft: computeDaysLeft(sub.endsAt || sub.user.proExpiresAt || null),
       })),
