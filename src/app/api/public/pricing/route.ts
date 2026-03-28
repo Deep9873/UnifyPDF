@@ -2,6 +2,22 @@ import { NextResponse } from "next/server";
 import { Plan } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 
+type PricingPlanRow = {
+  plan: string;
+  amountCents: number;
+  currency: string;
+  interval: string | null;
+};
+
+type CustomPlanContent = {
+  id: string;
+  name: string;
+  priceLabel: string;
+  description: string;
+  features: string[];
+  active: boolean;
+};
+
 const fallback = {
   FREE: {
     description: "Perfect for occasional use",
@@ -23,14 +39,7 @@ const fallback = {
       "No advertisements",
     ],
   },
-  customPlans: [] as Array<{
-    id: string;
-    name: string;
-    priceLabel: string;
-    description: string;
-    features: string[];
-    active: boolean;
-  }>,
+  customPlans: [] as CustomPlanContent[],
 };
 
 export async function GET() {
@@ -48,17 +57,10 @@ export async function GET() {
     const value = (content?.value || fallback) as {
       FREE?: { description?: string; features?: string[] };
       PRO?: { description?: string; features?: string[] };
-      customPlans?: Array<{
-        id: string;
-        name: string;
-        priceLabel: string;
-        description: string;
-        features: string[];
-        active: boolean;
-      }>;
+      customPlans?: CustomPlanContent[];
     };
 
-    const mapped = plans.map((plan) => {
+    const mapped = plans.map((plan: PricingPlanRow) => {
       const contentBlock =
         plan.plan === Plan.PRO ? value.PRO || fallback.PRO : value.FREE || fallback.FREE;
 
@@ -89,7 +91,9 @@ export async function GET() {
       };
     });
 
-    const customPlans = (value.customPlans || []).filter((p) => p.active !== false);
+    const customPlans = (value.customPlans || []).filter(
+      (p: CustomPlanContent) => p.active !== false
+    );
 
     return NextResponse.json({
       plans: mapped,
