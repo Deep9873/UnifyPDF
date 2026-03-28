@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "prisma:generate": "prisma generate",
+    "postinstall": "npm run prisma:generate",
+    "build": "npm run prisma:generate && next build",
     "start": "next start",
     "lint": "eslint"
   },
