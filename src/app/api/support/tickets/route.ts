@@ -7,6 +7,23 @@ import { cleanupResolvedTickets } from "@/lib/support/ticket-retention";
 
 export const runtime = "nodejs";
 
+type TicketListRow = {
+  id: string;
+  subject: string;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+  messages: Array<{
+    senderType: string;
+    body: string;
+    createdAt: Date;
+    readByUserAt: Date | null;
+  }>;
+  _count: {
+    messages: number;
+  };
+};
+
 function sanitizeSubject(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
@@ -65,7 +82,7 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({
-      tickets: tickets.map((ticket) => ({
+      tickets: tickets.map((ticket: TicketListRow) => ({
         id: ticket.id,
         subject: ticket.subject,
         status: ticket.status,
