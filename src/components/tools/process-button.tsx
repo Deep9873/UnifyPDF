@@ -15,10 +15,13 @@ import {
     Zap,
     Layers3,
     Lock,
+    Server,
+    TimerReset,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePathname, useRouter } from "next/navigation";
 import { useFileStore, useUserStore } from "@/lib/store";
+import { buildApiUrl, getApiBaseUrl } from "@/lib/client/api-base";
 
 type ProcessRequestOptions = {
     priority?: boolean;
@@ -38,6 +41,19 @@ type AuthMeResponse = {
         dailyUses: number;
         adminRole?: string;
     };
+};
+
+type WorkerHealthResponse = {
+    ok: boolean;
+    service: string;
+    queue?: {
+        running?: { total: number; pro: number; free: number };
+        queued?: { total: number; pro: number; free: number };
+        limits?: { maxTotal: number; queueTimeoutMs: number };
+        saturated?: boolean;
+    };
+    uptimeSec?: number;
+    timestamp?: string;
 };
 
 interface ProcessButtonProps {
@@ -76,6 +92,8 @@ export function ProcessButton({
     }>(null);
     const [priorityEnabled, setPriorityEnabled] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [workerHealth, setWorkerHealth] = useState<WorkerHealthResponse | null>(null);
+    const [workerHealthUnavailable, setWorkerHealthUnavailable] = useState(false);
 
     const tool = useMemo(
         () => pathname.split("/").filter(Boolean).slice(-1)[0] || "unknown",
@@ -85,6 +103,7 @@ export function ProcessButton({
     const activeFile = files[activeIndex];
     const isBulkRequest = enableBulkProcessing && files.length > 1;
     const hasSignedInAccess = Boolean(user?.id);
+    const externalWorkerEnabled = Boolean(getApiBaseUrl());
 
     useEffect(() => {
         onProcessRef.current = onProcess;
@@ -99,6 +118,41 @@ export function ProcessButton({
             setPriorityEnabled(false);
         }
     }, [hasSignedInAccess, priorityEnabled]);
+
+    useEffect(() => {
+        if (!externalWorkerEnabled) {
+            setWorkerHealth(null);
+            setWorkerHealthUnavailable(false);
+            return;
+        }
+
+        let cancelled = false;
+
+        const fetchWorkerHealth = async () => {
+            try {
+                const res = await fetch(buildApiUrl("/healthz"), {
+                    cache: "no-store",
+                    credentials: "include",
+                });
+                if (!res.ok) throw new Error("worker_health_unavailable");
+                const json = (await res.json()) as WorkerHealthResponse;
+                if (cancelled) return;
+                setWorkerHealth(json);
+                setWorkerHealthUnavailable(false);
+            } catch {
+                if (cancelled) return;
+                setWorkerHealthUnavailable(true);
+            }
+        };
+
+        void fetchWorkerHealth();
+        const interval = window.setInterval(fetchWorkerHealth, status === "processing" ? 4000 : 15000);
+
+        return () => {
+            cancelled = true;
+            window.clearInterval(interval);
+        };
+    }, [externalWorkerEnabled, status]);
 
     const getExt = (name: string) => {
         const idx = name.lastIndexOf(".");
@@ -436,6 +490,25 @@ export function ProcessButton({
         setErrorMessage(null);
     };
 
+    const queueSummary = workerHealth?.queue;
+    const queuedJobs = queueSummary?.queued?.total || 0;
+    const runningJobs = queueSummary?.running?.total || 0;
+    const queueTimeoutMinutes = Math.max(
+        1,
+        Math.round(((queueSummary?.limits?.queueTimeoutMs || 60000) / 1000 / 60) * 10) / 10
+    );
+    const showWorkerStatus = externalWorkerEnabled && (status === "processing" || Boolean(workerHealth));
+    const workerStatusTone = workerHealthUnavailable
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : queueSummary?.saturated || queuedJobs > 0
+            ? "border-orange-200 bg-orange-50 text-orange-800"
+            : "border-sky-200 bg-sky-50 text-sky-800";
+    const workerStatusText = workerHealthUnavailable
+        ? "The processing server is reachable but health details are temporarily unavailable."
+        : queueSummary?.saturated || queuedJobs > 0
+            ? `Backend worker is busy: ${runningJobs} running, ${queuedJobs} queued. Office, media, and CAD tools may take 1-3 minutes on our current server.`
+            : `Backend worker is ready: ${runningJobs} running, ${queuedJobs} queued. Server-side tools may still take up to ${queueTimeoutMinutes} minutes for large files.`;
+
     return (
         <div className="space-y-4">
             {showPremiumFeatureHints && (
@@ -555,6 +628,22 @@ export function ProcessButton({
                         animate={{ width: `${progress}%` }}
                         transition={{ duration: 0.3 }}
                     />
+                </div>
+            )}
+
+            {showWorkerStatus && (
+                <div className={cn("flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm", workerStatusTone)}>
+                    {workerHealthUnavailable ? (
+                        <TimerReset className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                    ) : (
+                        <Server className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                    )}
+                    <div className="space-y-1">
+                        <p className="font-semibold">
+                            {status === "processing" ? "Server-side processing in progress" : "Backend worker status"}
+                        </p>
+                        <p className="leading-6">{workerStatusText}</p>
+                    </div>
                 </div>
             )}
 
