@@ -2,6 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
 
+type UsageByToolRow = {
+  tool: string;
+  _count: {
+    _all: number;
+  };
+  _sum: {
+    fileSize: number | null;
+  };
+};
+
+type UsageByDayRow = {
+  day: string;
+  count: bigint;
+};
+
 export async function GET(req: NextRequest) {
   const auth = await getUserFromSession(req);
   if (!auth.ok) {
@@ -42,12 +57,12 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     logs,
-    byTool: byTool.map((row) => ({
+    byTool: byTool.map((row: UsageByToolRow) => ({
       tool: row.tool,
       count: row._count._all,
       totalBytes: row._sum.fileSize || 0,
     })),
-    byDay: byDay.map((row) => ({
+    byDay: byDay.map((row: UsageByDayRow) => ({
       day: row.day,
       count: Number(row.count),
     })),
