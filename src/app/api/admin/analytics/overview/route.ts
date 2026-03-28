@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
@@ -21,7 +20,7 @@ export async function GET(req: NextRequest) {
       cohortData,
       funnel,
     ] = await Promise.all([
-      prisma.$queryRaw<Array<{ week: string; retained: bigint; total: bigint }>>(Prisma.sql`
+      prisma.$queryRaw<Array<{ week: string; retained: bigint; total: bigint }>>`
         SELECT to_char(date_trunc('week',"createdAt"), 'IYYY-IW') AS week,
                COUNT(*) FILTER (WHERE "lastSeenAt" >= NOW() - INTERVAL '7 day')::bigint AS retained,
                COUNT(*)::bigint AS total
@@ -29,56 +28,56 @@ export async function GET(req: NextRequest) {
         WHERE "createdAt" >= ${since}
         GROUP BY 1
         ORDER BY 1 ASC
-      `),
-      prisma.$queryRaw<Array<{ source: string; count: bigint }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ source: string; count: bigint }>>`
         SELECT COALESCE(source, 'unknown') AS source, COUNT(*)::bigint AS count
         FROM usage_logs
         WHERE "createdAt" >= ${since}
         GROUP BY 1
         ORDER BY count DESC
-      `),
-      prisma.$queryRaw<Array<{ device: string; count: bigint }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ device: string; count: bigint }>>`
         SELECT COALESCE(device, 'unknown') AS device, COUNT(*)::bigint AS count
         FROM usage_logs
         WHERE "createdAt" >= ${since}
         GROUP BY 1
         ORDER BY count DESC
-      `),
-      prisma.$queryRaw<Array<{ country: string; count: bigint }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ country: string; count: bigint }>>`
         SELECT COALESCE(country, 'unknown') AS country, COUNT(*)::bigint AS count
         FROM users
         GROUP BY 1
         ORDER BY count DESC
-      `),
-      prisma.$queryRaw<Array<{ tool: string; count: bigint }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ tool: string; count: bigint }>>`
         SELECT tool, COUNT(*)::bigint AS count
         FROM usage_logs
         WHERE "createdAt" >= ${since}
         GROUP BY 1
         ORDER BY count DESC
-      `),
-      prisma.$queryRaw<Array<{ churn_rate: number }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ churn_rate: number }>>`
         SELECT
           CASE WHEN COUNT(*) = 0 THEN 0
                ELSE (COUNT(*) FILTER (WHERE status = 'CANCELED')::float / COUNT(*)::float) * 100
           END AS churn_rate
         FROM subscriptions
-      `),
-      prisma.$queryRaw<Array<{ arpu: number }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ arpu: number }>>`
         SELECT
           CASE WHEN COUNT(DISTINCT u.id) = 0 THEN 0
                ELSE COALESCE(SUM(p."amountCents"),0)::float / COUNT(DISTINCT u.id)::float
           END AS arpu
         FROM users u
         LEFT JOIN payments p ON p."userId" = u.id AND p.status = 'SUCCEEDED'
-      `),
-      prisma.$queryRaw<Array<{ cohort: string; active_users: bigint }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ cohort: string; active_users: bigint }>>`
         SELECT to_char(date_trunc('month',"createdAt"), 'YYYY-MM') AS cohort,
                COUNT(*) FILTER (WHERE "lastSeenAt" >= NOW() - INTERVAL '30 day')::bigint AS active_users
         FROM users
         GROUP BY 1
         ORDER BY 1 ASC
-      `),
+      `,
       Promise.all([
         prisma.user.count({ where: { createdAt: { gte: since } } }),
         prisma.usageLog.count({ where: { createdAt: { gte: since } } }),

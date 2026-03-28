@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 type AuditParams = {
@@ -18,6 +17,7 @@ export async function createAuditLog(params: AuditParams): Promise<void> {
     params.req?.headers.get("x-real-ip") ||
     null;
   const userAgent = params.req?.headers.get("user-agent") || null;
+  const metadata = params.metadata ? JSON.parse(JSON.stringify(params.metadata)) : undefined;
 
   await prisma.auditLog.create({
     data: {
@@ -26,7 +26,7 @@ export async function createAuditLog(params: AuditParams): Promise<void> {
       action: params.action,
       entity: params.entity,
       entityId: params.entityId || null,
-      metadata: (params.metadata as Prisma.InputJsonValue) || undefined,
+      metadata,
       ipAddress,
       userAgent,
     },

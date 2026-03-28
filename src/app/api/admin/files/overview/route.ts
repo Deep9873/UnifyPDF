@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma, ProcessingStatus } from "@prisma/client";
+import { ProcessingStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
@@ -25,25 +25,25 @@ export async function GET(req: NextRequest) {
       prisma.processedFile.count({
         where: { status: ProcessingStatus.FAILED, createdAt: { gte: since } },
       }),
-      prisma.$queryRaw<Array<{ tool: string; avg_ms: number }>>(Prisma.sql`
+      prisma.$queryRaw<Array<{ tool: string; avg_ms: number }>>`
         SELECT "toolUsed" AS tool, COALESCE(AVG("processingMs"), 0)::float AS avg_ms
         FROM processed_files
         WHERE "createdAt" >= ${since}
         GROUP BY 1
-      `),
-      prisma.$queryRaw<Array<{ tool: string; count: bigint }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ tool: string; count: bigint }>>`
         SELECT "toolUsed" AS tool, COUNT(*)::bigint AS count
         FROM processed_files
         WHERE "createdAt" >= ${since}
         GROUP BY 1
         ORDER BY count DESC
-      `),
+      `,
       prisma.fileLifecycleLog.findMany({
         where: { event: "auto_deleted" },
         orderBy: { createdAt: "desc" },
         take: 100,
       }),
-      prisma.$queryRaw<Array<{ bucket: string; count: bigint }>>(Prisma.sql`
+      prisma.$queryRaw<Array<{ bucket: string; count: bigint }>>`
         SELECT
           CASE
             WHEN "fileSize" < 1048576 THEN '<1MB'
@@ -56,14 +56,14 @@ export async function GET(req: NextRequest) {
         FROM processed_files
         WHERE "createdAt" >= ${since}
         GROUP BY 1
-      `),
-      prisma.$queryRaw<Array<{ user_id: string; total_requests: bigint }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ user_id: string; total_requests: bigint }>>`
         SELECT COALESCE("userId",'anonymous') AS user_id, COUNT(*)::bigint AS total_requests
         FROM usage_logs
         WHERE "createdAt" >= NOW() - INTERVAL '1 hour'
         GROUP BY 1
         HAVING COUNT(*) > 200
-      `),
+      `,
     ]);
 
     return NextResponse.json({

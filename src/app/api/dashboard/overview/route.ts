@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
 import { computeDaysLeft } from "@/lib/subscription/pro-expiry";
@@ -65,21 +64,21 @@ export async function GET(req: NextRequest) {
           orderBy: { _count: { toolUsed: "desc" } },
           take: 6,
         }),
-        prisma.$queryRaw<Array<{ day: string; count: bigint }>>(Prisma.sql`
+        prisma.$queryRaw<Array<{ day: string; count: bigint }>>`
           SELECT to_char(date_trunc('day',"createdAt"), 'YYYY-MM-DD') AS day, COUNT(*)::bigint AS count
           FROM usage_logs
           WHERE "userId" = ${auth.user.id} AND "createdAt" >= ${since7}
           GROUP BY 1
           ORDER BY 1 ASC
-        `),
-        prisma.$queryRaw<Array<{ tool: string; count: bigint }>>(Prisma.sql`
+        `,
+        prisma.$queryRaw<Array<{ tool: string; count: bigint }>>`
           SELECT "tool" AS tool, COUNT(*)::bigint AS count
           FROM usage_logs
           WHERE "userId" = ${auth.user.id} AND "createdAt" >= ${since30}
           GROUP BY 1
           ORDER BY count DESC
           LIMIT 10
-        `),
+        `,
       ]);
 
     return NextResponse.json({

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma, ProcessingStatus, SubscriptionStatus } from "@prisma/client";
+import { ProcessingStatus, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
@@ -67,28 +67,28 @@ export async function GET(req: NextRequest) {
         _count: { _all: true },
       }),
       prisma.usageLog.count({ where: { createdAt: { gte: today } } }),
-      prisma.$queryRaw<Array<{ month: string; count: bigint }>>(Prisma.sql`
+      prisma.$queryRaw<Array<{ month: string; count: bigint }>>`
         SELECT to_char(date_trunc('month',"createdAt"), 'YYYY-MM') AS month, COUNT(*)::bigint AS count
         FROM users
         WHERE "createdAt" >= ${rangeStart}
         GROUP BY 1
         ORDER BY 1 ASC
-      `),
-      prisma.$queryRaw<Array<{ day: string; revenue: bigint }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ day: string; revenue: bigint }>>`
         SELECT to_char(date_trunc('day',"createdAt"), 'YYYY-MM-DD') AS day, COALESCE(SUM("amountCents"),0)::bigint AS revenue
         FROM payments
         WHERE "status" = 'SUCCEEDED' AND "createdAt" >= ${rangeStart}
         GROUP BY 1
         ORDER BY 1 ASC
-      `),
-      prisma.$queryRaw<Array<{ tool: string; count: bigint }>>(Prisma.sql`
+      `,
+      prisma.$queryRaw<Array<{ tool: string; count: bigint }>>`
         SELECT "tool" AS tool, COUNT(*)::bigint AS count
         FROM usage_logs
         WHERE "createdAt" >= ${rangeStart}
         GROUP BY 1
         ORDER BY count DESC
         LIMIT 10
-      `),
+      `,
     ]);
 
     const freeUsers = await prisma.user.count({ where: { plan: "FREE" } });

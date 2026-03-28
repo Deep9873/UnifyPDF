@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
 
@@ -32,13 +31,13 @@ export async function GET(req: NextRequest) {
       _sum: { fileSize: true },
       orderBy: { _count: { tool: "desc" } },
     }),
-    prisma.$queryRaw<Array<{ day: string; count: bigint }>>(Prisma.sql`
+    prisma.$queryRaw<Array<{ day: string; count: bigint }>>`
       SELECT to_char(date_trunc('day',"createdAt"), 'YYYY-MM-DD') AS day, COUNT(*)::bigint AS count
       FROM usage_logs
       WHERE "userId" = ${auth.user.id} AND "createdAt" >= ${since}
       GROUP BY 1
       ORDER BY 1 ASC
-    `),
+    `,
   ]);
 
   return NextResponse.json({
@@ -54,4 +53,3 @@ export async function GET(req: NextRequest) {
     })),
   });
 }
-
