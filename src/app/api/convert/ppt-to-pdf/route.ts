@@ -13,6 +13,7 @@ import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/uploa
 import { queueBusyResponse } from "@/lib/security/queue-busy-response";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
+import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 
 export const runtime = "nodejs";
 
@@ -74,9 +75,22 @@ export async function POST(req: NextRequest) {
         const baseName = sanitizeBaseName(file.name);
         const inputPath = path.join(tempRoot, `${baseName}${ext}`);
         const outputPath = path.join(tempRoot, `${baseName}.pdf`);
+        const inputBuffer = Buffer.from(await file.arrayBuffer());
+        const cacheKey = buildProcessingCacheKey("ppt-to-pdf:v2", ext, inputBuffer);
+        const cachedPdf = await readProcessingCache(cacheKey);
+        if (cachedPdf) {
+            return new NextResponse(cachedPdf as unknown as BodyInit, {
+                status: 200,
+                headers: {
+                    "Content-Type": "application/pdf",
+                    "Content-Disposition": `attachment; filename="${baseName}.pdf"`,
+                    "Cache-Control": "no-store",
+                    "X-Processing-Cache": "hit",
+                },
+            });
+        }
 
-        const bytes = Buffer.from(await file.arrayBuffer());
-        await fs.writeFile(inputPath, bytes);
+        await fs.writeFile(inputPath, inputBuffer);
 
         await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
             await convertWithLibreOffice({
@@ -90,6 +104,7 @@ export async function POST(req: NextRequest) {
         });
 
         const pdfBuffer = await fs.readFile(outputPath);
+        await writeProcessingCache(cacheKey, pdfBuffer);
 
         return new NextResponse(pdfBuffer, {
             status: 200,
@@ -97,6 +112,7 @@ export async function POST(req: NextRequest) {
                 "Content-Type": "application/pdf",
                 "Content-Disposition": `attachment; filename="${baseName}.pdf"`,
                 "Cache-Control": "no-store",
+                "X-Processing-Cache": "miss",
             },
         });
     } catch (error) {

@@ -24,6 +24,26 @@ type ConvertOptions = {
 };
 
 const DEFAULT_TIMEOUT_MS = getEnvInt("PDF_TOOL_TIMEOUT_LIBREOFFICE_MS", 180_000, 30_000, 600_000);
+const WARM_PROFILE_TIMEOUT_MS = getEnvInt("LIBREOFFICE_WARM_TIMEOUT_MS", 25_000, 5_000, 120_000);
+const PROFILE_POOL_SIZE = getEnvInt(
+  "LIBREOFFICE_PROFILE_POOL_SIZE",
+  Math.max(1, Math.min(2, getEnvInt("PROCESSING_MAX_CONCURRENCY", 1, 1, 4))),
+  1,
+  4
+);
+const LIBREOFFICE_PROFILE_POOL_STATE_KEY = "__unifypdf_libreoffice_profile_pool__";
+
+type LibreOfficeProfileEntry = {
+  root: string;
+  uri: string;
+  busy: boolean;
+  persistent: boolean;
+};
+
+type LibreOfficeProfilePoolState = {
+  entries: LibreOfficeProfileEntry[];
+  initPromise: Promise<void> | null;
+};
 
 function getSofficeCandidates(): string[] {
   const envPath = process.env.LIBREOFFICE_PATH?.trim();
@@ -106,6 +126,101 @@ async function fileExistsAndHasSize(filepath: string): Promise<boolean> {
   return Boolean(stat && stat.size > 0);
 }
 
+function getProfilePoolState(): LibreOfficeProfilePoolState {
+  const globalWithPool = globalThis as typeof globalThis & {
+    [LIBREOFFICE_PROFILE_POOL_STATE_KEY]?: LibreOfficeProfilePoolState;
+  };
+
+  if (!globalWithPool[LIBREOFFICE_PROFILE_POOL_STATE_KEY]) {
+    globalWithPool[LIBREOFFICE_PROFILE_POOL_STATE_KEY] = {
+      entries: [],
+      initPromise: null,
+    };
+  }
+
+  return globalWithPool[LIBREOFFICE_PROFILE_POOL_STATE_KEY]!;
+}
+
+async function createProfileEntry(persistent: boolean): Promise<LibreOfficeProfileEntry> {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-lo-profile-"));
+  const uri = pathToFileURL(`${root}${path.sep}`).toString();
+  return {
+    root,
+    uri,
+    busy: false,
+    persistent,
+  };
+}
+
+async function warmProfile(sofficePath: string, entry: LibreOfficeProfileEntry): Promise<void> {
+  await runSofficeOnce(
+    sofficePath,
+    [
+      "--headless",
+      "--nologo",
+      "--nolockcheck",
+      "--norestore",
+      "--nodefault",
+      "--terminate_after_init",
+      `-env:UserInstallation=${entry.uri}`,
+    ],
+    WARM_PROFILE_TIMEOUT_MS
+  ).catch(() => undefined);
+}
+
+async function ensureWarmProfilePool(sofficePath: string): Promise<void> {
+  const state = getProfilePoolState();
+  if (state.entries.length >= PROFILE_POOL_SIZE) return;
+  if (state.initPromise) {
+    await state.initPromise;
+    return;
+  }
+
+  state.initPromise = (async () => {
+    while (state.entries.length < PROFILE_POOL_SIZE) {
+      const entry = await createProfileEntry(true);
+      state.entries.push(entry);
+      await warmProfile(sofficePath, entry);
+    }
+  })().finally(() => {
+    state.initPromise = null;
+  });
+
+  await state.initPromise;
+}
+
+function acquireProfileFromPool(): LibreOfficeProfileEntry | null {
+  const state = getProfilePoolState();
+  const entry = state.entries.find((item) => !item.busy) || null;
+  if (entry) {
+    entry.busy = true;
+  }
+  return entry;
+}
+
+async function acquireConversionProfile(sofficePath: string): Promise<LibreOfficeProfileEntry> {
+  await ensureWarmProfilePool(sofficePath).catch(() => undefined);
+  const reusable = acquireProfileFromPool();
+  if (reusable) return reusable;
+
+  const ephemeral = await createProfileEntry(false);
+  ephemeral.busy = true;
+  return ephemeral;
+}
+
+async function releaseConversionProfile(entry: LibreOfficeProfileEntry): Promise<void> {
+  entry.busy = false;
+  if (entry.persistent) return;
+  await fs.rm(entry.root, { recursive: true, force: true }).catch(() => undefined);
+}
+
+export async function warmLibreOfficeProfiles(): Promise<void> {
+  const candidates = getSofficeCandidates();
+  const usableCandidate = candidates.find((candidate) => !path.isAbsolute(candidate) || existsSync(candidate));
+  if (!usableCandidate) return;
+  await ensureWarmProfilePool(usableCandidate);
+}
+
 export async function convertWithLibreOffice(options: ConvertOptions): Promise<void> {
   const {
     inputPath,
@@ -125,14 +240,13 @@ export async function convertWithLibreOffice(options: ConvertOptions): Promise<v
       if (isAbsolute && !existsSync(candidate)) continue;
 
       for (let retry = 0; retry <= retriesPerCandidate; retry += 1) {
-        const profileRoot = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-lo-profile-"));
-        const profileUri = pathToFileURL(`${profileRoot}${path.sep}`).toString();
+        const profile = await acquireConversionProfile(candidate);
         const args = [
           "--headless",
           "--nologo",
           "--nolockcheck",
           "--norestore",
-          `-env:UserInstallation=${profileUri}`,
+          `-env:UserInstallation=${profile.uri}`,
           ...(attempt.extraArgs || []),
           "--convert-to",
           attempt.convertTo,
@@ -144,23 +258,14 @@ export async function convertWithLibreOffice(options: ConvertOptions): Promise<v
         try {
           await runSofficeOnce(candidate, args, timeoutMs);
           if (await fileExistsAndHasSize(expectedOutputPath)) {
-          try {
-            await fs.rm(profileRoot, { recursive: true, force: true });
-          } catch {
-            // Ignore cleanup failures to avoid masking a successful conversion.
+            return;
           }
-          return;
+          lastError = new Error("Conversion completed but no output file was produced.");
+        } catch (error) {
+          lastError = error;
+        } finally {
+          await releaseConversionProfile(profile);
         }
-        lastError = new Error("Conversion completed but no output file was produced.");
-      } catch (error) {
-        lastError = error;
-      } finally {
-        try {
-          await fs.rm(profileRoot, { recursive: true, force: true });
-        } catch {
-          // Ignore cleanup failures to keep conversion result.
-        }
-      }
       }
     }
   }

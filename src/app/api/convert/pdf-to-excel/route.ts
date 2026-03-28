@@ -13,6 +13,7 @@ import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/uploa
 import { queueBusyResponse } from "@/lib/security/queue-busy-response";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
+import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 
 export const runtime = "nodejs";
 
@@ -92,13 +93,29 @@ export async function POST(req: NextRequest) {
     const baseName = sanitizeBaseName(file.name);
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
     const outputPath = path.join(tempRoot, `${baseName}.xlsx`);
+    const inputBuffer = Buffer.from(await file.arrayBuffer());
+    const cacheKey = buildProcessingCacheKey("pdf-to-excel:v2", inputBuffer);
+    const cachedXlsx = await readProcessingCache(cacheKey);
+    if (cachedXlsx) {
+      return new NextResponse(cachedXlsx as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          "Content-Type":
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": `attachment; filename="${baseName}.xlsx"`,
+          "Cache-Control": "no-store",
+          "X-Processing-Cache": "hit",
+        },
+      });
+    }
 
-    await fs.writeFile(inputPath, Buffer.from(await file.arrayBuffer()));
+    await fs.writeFile(inputPath, inputBuffer);
     await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
       await convertPdfToXlsx(inputPath, tempRoot);
     });
 
     const buffer = await fs.readFile(outputPath);
+    await writeProcessingCache(cacheKey, buffer);
     return new NextResponse(buffer as unknown as BodyInit, {
       status: 200,
       headers: {
@@ -106,6 +123,7 @@ export async function POST(req: NextRequest) {
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="${baseName}.xlsx"`,
         "Cache-Control": "no-store",
+        "X-Processing-Cache": "miss",
       },
     });
   } catch (error) {

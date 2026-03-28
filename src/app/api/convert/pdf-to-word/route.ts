@@ -13,6 +13,7 @@ import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/uploa
 import { queueBusyResponse } from "@/lib/security/queue-busy-response";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
+import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 
 export const runtime = "nodejs";
 
@@ -105,19 +106,35 @@ export async function POST(req: NextRequest) {
     const baseName = sanitizeBaseName(file.name);
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
     const outputPath = path.join(tempRoot, `${baseName}.docx`);
+    const inputBuffer = Buffer.from(await file.arrayBuffer());
+    const cacheKey = buildProcessingCacheKey("pdf-to-word:v2", inputBuffer);
+    const cachedDocx = await readProcessingCache(cacheKey);
+    if (cachedDocx) {
+      return new NextResponse(cachedDocx as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "Content-Disposition": `attachment; filename="${baseName}.docx"`,
+          "Cache-Control": "no-store",
+          "X-Processing-Cache": "hit",
+        },
+      });
+    }
 
-    await fs.writeFile(inputPath, Buffer.from(await file.arrayBuffer()));
+    await fs.writeFile(inputPath, inputBuffer);
     await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
       await convertPdfToDocx(inputPath, tempRoot);
     });
 
     const docxBuffer = await fs.readFile(outputPath);
+    await writeProcessingCache(cacheKey, docxBuffer);
     return new NextResponse(docxBuffer as unknown as BodyInit, {
       status: 200,
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "Content-Disposition": `attachment; filename="${baseName}.docx"`,
         "Cache-Control": "no-store",
+        "X-Processing-Cache": "miss",
       },
     });
   } catch (error) {

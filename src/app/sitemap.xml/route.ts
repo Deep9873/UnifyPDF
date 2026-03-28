@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
 import { SITE_URL, TOOL_SEO_ENTRIES } from "@/lib/seo/config";
 import { BLOG_ENTRIES } from "@/lib/seo/blog";
+
+export const runtime = "nodejs";
+export const revalidate = 3600;
 
 function escapeXml(value: string) {
   return value
@@ -11,8 +13,11 @@ function escapeXml(value: string) {
     .replace(/'/g, "&apos;");
 }
 
-export async function GET() {
-  const nowIso = new Date().toISOString();
+function sanitizeXmlText(value: string): string {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+}
+
+function buildXmlResponseBody(nowIso: string): string {
 
   const staticPaths = [
     "/",
@@ -57,12 +62,16 @@ export async function GET() {
     })),
   ];
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+  const dedupedUrls = Array.from(
+    new Map(urls.map((url) => [url.loc, url])).values()
+  ).sort((left, right) => left.loc.localeCompare(right.loc));
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls
+${dedupedUrls
   .map(
     (url) => `  <url>
-    <loc>${escapeXml(url.loc)}</loc>
+    <loc>${escapeXml(sanitizeXmlText(url.loc))}</loc>
     <lastmod>${nowIso}</lastmod>
     <changefreq>${url.changefreq}</changefreq>
     <priority>${url.priority}</priority>
@@ -70,11 +79,23 @@ ${urls
   )
   .join("\n")}
 </urlset>`;
+}
 
-  return new NextResponse(xml, {
+export async function GET() {
+  const nowIso = new Date().toISOString();
+  const xml = buildXmlResponseBody(nowIso);
+  const body = new TextEncoder().encode(xml);
+
+  return new Response(body, {
+    status: 200,
     headers: {
-      "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=3600",
+      "Content-Type": "text/xml; charset=utf-8",
+      "Content-Length": String(body.byteLength),
+      "Content-Disposition": 'inline; filename="sitemap.xml"',
+      "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex",
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
     },
   });
 }

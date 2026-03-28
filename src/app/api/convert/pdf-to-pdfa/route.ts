@@ -9,6 +9,9 @@ import { getUserFromSession } from "@/lib/auth/session";
 import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/upload-limits";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
+import { runWithProcessingQueue } from "@/lib/security/processing-queue";
+import { queueBusyResponse } from "@/lib/security/queue-busy-response";
+import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 
 export const runtime = "nodejs";
 
@@ -122,7 +125,7 @@ export async function POST(req: NextRequest) {
   const usageBlocked = await enforceUsageLimitForRequest(req);
   if (usageBlocked) return usageBlocked;
   const auth = await getUserFromSession(req);
-  const plan = resolveToolAccessPlan({
+  const queueTier = resolveToolAccessPlan({
     isAuthenticated: auth.ok,
     storedPlan: auth.ok ? auth.user.plan : "FREE",
   });
@@ -139,10 +142,10 @@ export async function POST(req: NextRequest) {
     if (file.size <= 0) {
       return NextResponse.json({ error: "Uploaded file is empty." }, { status: 400 });
     }
-    const maxSize = getPlanMaxUploadBytes(plan, auth.ok);
+    const maxSize = getPlanMaxUploadBytes(queueTier, auth.ok);
     if (file.size > maxSize) {
       return NextResponse.json(
-        { error: getPlanMaxUploadError(plan, auth.ok) },
+        { error: getPlanMaxUploadError(queueTier, auth.ok) },
         { status: 413 }
       );
     }
@@ -155,22 +158,43 @@ export async function POST(req: NextRequest) {
     const baseName = sanitizeBaseName(file.name);
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
     const outputPath = path.join(tempRoot, `${baseName}-pdfa.pdf`);
-    await fs.writeFile(inputPath, Buffer.from(await file.arrayBuffer()));
+    const inputBuffer = Buffer.from(await file.arrayBuffer());
+    const cacheKey = buildProcessingCacheKey("pdf-to-pdfa:v2", inputBuffer);
+    const cachedPdf = await readProcessingCache(cacheKey);
+    if (cachedPdf) {
+      return new NextResponse(cachedPdf as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${baseName}-pdfa.pdf"`,
+          "Cache-Control": "no-store",
+          "X-Processing-Cache": "hit",
+        },
+      });
+    }
+    await fs.writeFile(inputPath, inputBuffer);
 
-    await convertToPdfA(inputPath, outputPath);
+    await runWithProcessingQueue(queueTier, undefined, async () => {
+      await convertToPdfA(inputPath, outputPath);
+    });
 
     const out = await fs.readFile(outputPath);
+    await writeProcessingCache(cacheKey, out);
     return new NextResponse(out as unknown as BodyInit, {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${baseName}-pdfa.pdf"`,
         "Cache-Control": "no-store",
+        "X-Processing-Cache": "miss",
       },
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Conversion failed.";
     console.error("PDF to PDF/A conversion error:", detail);
+    if (detail === "QUEUE_FULL" || detail === "QUEUE_TIMEOUT") {
+      return queueBusyResponse();
+    }
     return NextResponse.json({ error: "Conversion failed. Please try again." }, { status: 500 });
   } finally {
     await fs.rm(tempRoot, { recursive: true, force: true });

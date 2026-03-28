@@ -9,6 +9,9 @@ import { getUserFromSession } from "@/lib/auth/session";
 import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/upload-limits";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
+import { runWithProcessingQueue } from "@/lib/security/processing-queue";
+import { queueBusyResponse } from "@/lib/security/queue-busy-response";
+import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 
 export const runtime = "nodejs";
 
@@ -277,7 +280,7 @@ export async function POST(req: NextRequest) {
   const usageBlocked = await enforceUsageLimitForRequest(req);
   if (usageBlocked) return usageBlocked;
   const auth = await getUserFromSession(req);
-  const plan = resolveToolAccessPlan({
+  const queueTier = resolveToolAccessPlan({
     isAuthenticated: auth.ok,
     storedPlan: auth.ok ? auth.user.plan : "FREE",
   });
@@ -298,10 +301,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Uploaded file is empty." }, { status: 400 });
     }
 
-    const maxSize = getPlanMaxUploadBytes(plan, auth.ok);
+    const maxSize = getPlanMaxUploadBytes(queueTier, auth.ok);
     if (file.size > maxSize) {
       return NextResponse.json(
-        { error: getPlanMaxUploadError(plan, auth.ok) },
+        { error: getPlanMaxUploadError(queueTier, auth.ok) },
         { status: 413 }
       );
     }
@@ -324,8 +327,24 @@ export async function POST(req: NextRequest) {
     const baseName = sanitizeBaseName(file.name);
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
     const outputPath = path.join(tempRoot, `${baseName}.dxf`);
+    const inputBuffer = Buffer.from(await file.arrayBuffer());
+    const cacheKey = buildProcessingCacheKey("pdf-to-dxf:v2", inputBuffer, unit, scaleRaw);
+    const cachedDxf = await readProcessingCache(cacheKey);
+    if (cachedDxf) {
+      return new NextResponse(cachedDxf as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/dxf",
+          "Content-Disposition": `attachment; filename="${baseName}.dxf"`,
+          "Cache-Control": "no-store",
+          "X-DXF-Unit": unit,
+          "X-DXF-Scale": String(scaleRaw),
+          "X-Processing-Cache": "hit",
+        },
+      });
+    }
 
-    await fs.writeFile(inputPath, Buffer.from(await file.arrayBuffer()));
+    await fs.writeFile(inputPath, inputBuffer);
 
     await validatePdfHeader(inputPath);
     await validatePdfWithGhostscript(inputPath);
@@ -341,32 +360,35 @@ export async function POST(req: NextRequest) {
     let finalDxfContent = "";
     let finalAnalysis: { entitiesInSection: number; drawableEntities: number } | null = null;
 
-    for (const attempt of attempts) {
-      if (attempt.source === psPath && !existsSync(psPath)) {
-        await convertPdfToPs(inputPath, psPath);
-      }
+    await runWithProcessingQueue(queueTier, undefined, async () => {
+      for (const attempt of attempts) {
+        if (attempt.source === psPath && !existsSync(psPath)) {
+          await convertPdfToPs(inputPath, psPath);
+        }
 
-      await convertToDxf(attempt.source, outputPath, unit, scaleRaw, attempt.extraArgs || []);
-      const outputStat = await fs.stat(outputPath).catch(() => null);
-      if (!outputStat || outputStat.size <= 0) {
-        continue;
-      }
+        await convertToDxf(attempt.source, outputPath, unit, scaleRaw, attempt.extraArgs || []);
+        const outputStat = await fs.stat(outputPath).catch(() => null);
+        if (!outputStat || outputStat.size <= 0) {
+          continue;
+        }
 
-      const dxfContent = await fs.readFile(outputPath, "utf8");
-      const analysis = analyzeDxf(dxfContent);
-      finalDxfContent = dxfContent;
-      finalAnalysis = analysis;
+        const dxfContent = await fs.readFile(outputPath, "utf8");
+        const analysis = analyzeDxf(dxfContent);
+        finalDxfContent = dxfContent;
+        finalAnalysis = analysis;
 
-      if (analysis.drawableEntities > 0) {
-        break;
+        if (analysis.drawableEntities > 0) {
+          break;
+        }
       }
-    }
+    });
 
     if (!finalDxfContent || !finalAnalysis) {
       return NextResponse.json({ error: "DXF output was not generated." }, { status: 500 });
     }
 
-    if (finalAnalysis.drawableEntities < 1) {
+    const analysis = finalAnalysis as { entitiesInSection: number; drawableEntities: number };
+    if (analysis.drawableEntities < 1) {
       return NextResponse.json(
         {
           error:
@@ -377,6 +399,7 @@ export async function POST(req: NextRequest) {
     }
 
     const dxfBuffer = Buffer.from(finalDxfContent, "utf8");
+    await writeProcessingCache(cacheKey, dxfBuffer);
     return new NextResponse(dxfBuffer as unknown as BodyInit, {
       status: 200,
       headers: {
@@ -385,13 +408,17 @@ export async function POST(req: NextRequest) {
         "Cache-Control": "no-store",
         "X-DXF-Unit": unit,
         "X-DXF-Scale": String(scaleRaw),
-        "X-DXF-Entities": String(finalAnalysis.entitiesInSection),
-        "X-DXF-Drawable-Entities": String(finalAnalysis.drawableEntities),
+        "X-DXF-Entities": String(analysis.entitiesInSection),
+        "X-DXF-Drawable-Entities": String(analysis.drawableEntities),
+        "X-Processing-Cache": "miss",
       },
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "PDF to DXF conversion failed.";
     console.error("PDF to DXF conversion error:", detail);
+    if (detail === "QUEUE_FULL" || detail === "QUEUE_TIMEOUT") {
+      return queueBusyResponse();
+    }
     return NextResponse.json({ error: "Conversion failed. Please try again." }, { status: 500 });
   } finally {
     await fs.rm(tempRoot, { recursive: true, force: true });

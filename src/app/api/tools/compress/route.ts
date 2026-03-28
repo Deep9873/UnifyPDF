@@ -11,6 +11,7 @@ import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/uploa
 import { queueBusyResponse } from "@/lib/security/queue-busy-response";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
+import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 
 export const runtime = "nodejs";
 
@@ -121,39 +122,20 @@ async function runGhostscript(args: string[]): Promise<void> {
 function buildProfiles(level: CompressionLevel): CompressionProfile[] {
   if (level === "medium") {
     return [
-      { settings: "printer", downsample: true, dpi: 240, jpegQuality: 92 },
-      { settings: "printer", downsample: true, dpi: 220, jpegQuality: 88 },
-      { settings: "default", downsample: true, dpi: 200, jpegQuality: 84 },
-      { settings: "default", downsample: true, dpi: 185, jpegQuality: 80 },
       { settings: "ebook", downsample: true, dpi: 170, jpegQuality: 76 },
-      { settings: "ebook", downsample: true, dpi: 155, jpegQuality: 72 },
-      { settings: "ebook", downsample: true, dpi: 140, jpegQuality: 68 },
-      { settings: "screen", downsample: true, dpi: 128, jpegQuality: 64 },
-      { settings: "screen", downsample: true, dpi: 118, jpegQuality: 60 },
-      { settings: "screen", downsample: true, dpi: 108, jpegQuality: 56 },
-      { settings: "screen", downsample: true, dpi: 98, jpegQuality: 52 },
+      { settings: "ebook", downsample: true, dpi: 150, jpegQuality: 70 },
+      { settings: "screen", downsample: true, dpi: 128, jpegQuality: 62 },
+      { settings: "screen", downsample: true, dpi: 108, jpegQuality: 54 },
       { settings: "screen", downsample: true, dpi: 90, jpegQuality: 48 },
-      { settings: "screen", downsample: true, dpi: 84, jpegQuality: 44 },
-      { settings: "screen", downsample: true, dpi: 78, jpegQuality: 40 },
-      { settings: "screen", downsample: true, dpi: 72, jpegQuality: 36 },
     ];
   }
 
   return [
-    { settings: "prepress", downsample: false, jpegQuality: 100 },
-    { settings: "default", downsample: false, jpegQuality: 98 },
-    { settings: "printer", downsample: false, jpegQuality: 96 },
-    { settings: "printer", downsample: true, dpi: 360, jpegQuality: 95 },
-    { settings: "printer", downsample: true, dpi: 330, jpegQuality: 94 },
-    { settings: "printer", downsample: true, dpi: 300, jpegQuality: 92 },
-    { settings: "default", downsample: true, dpi: 270, jpegQuality: 90 },
-    { settings: "default", downsample: true, dpi: 250, jpegQuality: 88 },
-    { settings: "default", downsample: true, dpi: 230, jpegQuality: 86 },
-    { settings: "ebook", downsample: true, dpi: 210, jpegQuality: 84 },
-    { settings: "ebook", downsample: true, dpi: 195, jpegQuality: 82 },
+    { settings: "ebook", downsample: true, dpi: 200, jpegQuality: 84 },
     { settings: "ebook", downsample: true, dpi: 180, jpegQuality: 80 },
-    { settings: "ebook", downsample: true, dpi: 165, jpegQuality: 78 },
-    { settings: "ebook", downsample: true, dpi: 150, jpegQuality: 76 },
+    { settings: "printer", downsample: true, dpi: 240, jpegQuality: 88 },
+    { settings: "default", downsample: true, dpi: 220, jpegQuality: 86 },
+    { settings: "screen", downsample: true, dpi: 150, jpegQuality: 72 },
   ];
 }
 
@@ -397,7 +379,28 @@ export async function POST(req: NextRequest) {
     const { targetBytes, mode } = calculateTargetBytes(file.size, targetSizeKbRaw, level, targetModeRaw);
     const baseName = sanitizeBaseName(file.name);
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
-    await fs.writeFile(inputPath, Buffer.from(await file.arrayBuffer()));
+    const inputBuffer = Buffer.from(await file.arrayBuffer());
+    const cacheKey = buildProcessingCacheKey(
+      "compress:v3",
+      inputBuffer,
+      level,
+      mode,
+      targetBytes,
+      targetSizeKbRaw
+    );
+    const cachedPdf = await readProcessingCache(cacheKey);
+    if (cachedPdf) {
+      return new NextResponse(cachedPdf as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${baseName}-compressed.pdf"`,
+          "Cache-Control": "no-store",
+          "X-Processing-Cache": "hit",
+        },
+      });
+    }
+    await fs.writeFile(inputPath, inputBuffer);
     await ensureValidPdf(inputPath);
 
     const selected = await runWithProcessingQueue(
@@ -411,6 +414,7 @@ export async function POST(req: NextRequest) {
     );
 
     const reachedTarget = selected.size <= targetBytes;
+    await writeProcessingCache(cacheKey, selected.buffer);
     return new NextResponse(selected.buffer as unknown as BodyInit, {
       status: 200,
       headers: {
@@ -421,6 +425,7 @@ export async function POST(req: NextRequest) {
         "X-Compression-Result": String(selected.size),
         "X-Compression-Reached": reachedTarget ? "true" : "false",
         "X-Processing-Tier": queueTier,
+        "X-Processing-Cache": "miss",
       },
     });
   } catch (error) {

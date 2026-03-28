@@ -9,6 +9,9 @@ import { getUserFromSession } from "@/lib/auth/session";
 import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/upload-limits";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
+import { runWithProcessingQueue } from "@/lib/security/processing-queue";
+import { queueBusyResponse } from "@/lib/security/queue-busy-response";
+import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 
 export const runtime = "nodejs";
 
@@ -215,7 +218,7 @@ export async function POST(req: NextRequest) {
   const usageBlocked = await enforceUsageLimitForRequest(req);
   if (usageBlocked) return usageBlocked;
   const auth = await getUserFromSession(req);
-  const plan = resolveToolAccessPlan({
+  const queueTier = resolveToolAccessPlan({
     isAuthenticated: auth.ok,
     storedPlan: auth.ok ? auth.user.plan : "FREE",
   });
@@ -236,10 +239,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Uploaded file is empty." }, { status: 400 });
     }
 
-    const maxSize = getPlanMaxUploadBytes(plan, auth.ok);
+    const maxSize = getPlanMaxUploadBytes(queueTier, auth.ok);
     if (file.size > maxSize) {
       return NextResponse.json(
-        { error: getPlanMaxUploadError(plan, auth.ok) },
+        { error: getPlanMaxUploadError(queueTier, auth.ok) },
         { status: 413 }
       );
     }
@@ -260,8 +263,24 @@ export async function POST(req: NextRequest) {
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
     const outputPath = path.join(tempRoot, `${baseName}.gcode`);
     const psPath = path.join(tempRoot, `${baseName}.ps`);
+    const inputBuffer = Buffer.from(await file.arrayBuffer());
+    const cacheKey = buildProcessingCacheKey("pdf-to-gcode:v2", inputBuffer, unit, scaleRaw);
+    const cachedOutput = await readProcessingCache(cacheKey);
+    if (cachedOutput) {
+      return new NextResponse(cachedOutput as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${baseName}.gcode"`,
+          "Cache-Control": "no-store",
+          "X-GCODE-Unit": unit,
+          "X-GCODE-Scale": String(scaleRaw),
+          "X-Processing-Cache": "hit",
+        },
+      });
+    }
 
-    await fs.writeFile(inputPath, Buffer.from(await file.arrayBuffer()));
+    await fs.writeFile(inputPath, inputBuffer);
 
     await validatePdfHeader(inputPath);
     await validatePdfWithGhostscript(inputPath);
@@ -272,29 +291,31 @@ export async function POST(req: NextRequest) {
     let finalOutput = "";
     let motionLines = 0;
 
-    for (const source of sourceAttempts) {
-      if (source === psPath && !existsSync(psPath)) {
-        await convertPdfToPs(inputPath, psPath);
-      }
-
-      for (const format of formatAttempts) {
-        try {
-          await convertToGcode(source, outputPath, unit, scaleRaw, format);
-          const stat = await fs.stat(outputPath).catch(() => null);
-          if (!stat || stat.size <= 0) continue;
-
-          const content = await fs.readFile(outputPath, "utf8");
-          const lines = countGcodeMotionLines(content);
-          finalOutput = content;
-          motionLines = lines;
-          if (lines > 0) break;
-        } catch {
-          // Try next format/source.
+    await runWithProcessingQueue(queueTier, undefined, async () => {
+      for (const source of sourceAttempts) {
+        if (source === psPath && !existsSync(psPath)) {
+          await convertPdfToPs(inputPath, psPath);
         }
-      }
 
-      if (motionLines > 0) break;
-    }
+        for (const format of formatAttempts) {
+          try {
+            await convertToGcode(source, outputPath, unit, scaleRaw, format);
+            const stat = await fs.stat(outputPath).catch(() => null);
+            if (!stat || stat.size <= 0) continue;
+
+            const content = await fs.readFile(outputPath, "utf8");
+            const lines = countGcodeMotionLines(content);
+            finalOutput = content;
+            motionLines = lines;
+            if (lines > 0) break;
+          } catch {
+            // Try next format/source.
+          }
+        }
+
+        if (motionLines > 0) break;
+      }
+    });
 
     if (!finalOutput) {
       return NextResponse.json({ error: "GCode output was not generated." }, { status: 500 });
@@ -311,6 +332,7 @@ export async function POST(req: NextRequest) {
     }
 
     const outBuffer = Buffer.from(finalOutput, "utf8");
+    await writeProcessingCache(cacheKey, outBuffer);
     return new NextResponse(outBuffer as unknown as BodyInit, {
       status: 200,
       headers: {
@@ -320,11 +342,15 @@ export async function POST(req: NextRequest) {
         "X-GCODE-Unit": unit,
         "X-GCODE-Scale": String(scaleRaw),
         "X-GCODE-Motions": String(motionLines),
+        "X-Processing-Cache": "miss",
       },
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "PDF to GCode conversion failed.";
     console.error("PDF to GCode conversion error:", detail);
+    if (detail === "QUEUE_FULL" || detail === "QUEUE_TIMEOUT") {
+      return queueBusyResponse();
+    }
     return NextResponse.json({ error: "Conversion failed. Please try again." }, { status: 500 });
   } finally {
     await fs.rm(tempRoot, { recursive: true, force: true });

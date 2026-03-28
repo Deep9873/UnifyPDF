@@ -10,6 +10,7 @@ import { queueBusyResponse } from "@/lib/security/queue-busy-response";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { enforceUsageLimitForRequest } from "@/lib/usage/anonymous-limit";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
+import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 import {
   convertWithLibreOffice,
   LIBREOFFICE_SETUP_MESSAGE,
@@ -140,8 +141,22 @@ export async function POST(req: NextRequest) {
     const baseName = sanitizeBaseName(file.name);
     const inputPath = path.join(tempRoot, `${baseName}${ext}`);
     const outputPath = path.join(tempRoot, `${baseName}.pdf`);
+    const inputBuffer = Buffer.from(await file.arrayBuffer());
+    const cacheKey = buildProcessingCacheKey("word-to-pdf:v3", ext, inputBuffer);
+    const cachedPdf = await readProcessingCache(cacheKey);
+    if (cachedPdf) {
+      return new NextResponse(cachedPdf as unknown as BodyInit, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${baseName}.pdf"`,
+          "Cache-Control": "no-store",
+          "X-Processing-Cache": "hit",
+        },
+      });
+    }
 
-    await fs.writeFile(inputPath, Buffer.from(await file.arrayBuffer()));
+    await fs.writeFile(inputPath, inputBuffer);
 
     let pdfBuffer: Buffer | null = null;
     try {
@@ -180,12 +195,15 @@ export async function POST(req: NextRequest) {
       throw new Error("NO_OUTPUT_FILE");
     }
 
+    await writeProcessingCache(cacheKey, pdfBuffer);
+
     return new NextResponse(pdfBuffer as unknown as BodyInit, {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${baseName}.pdf"`,
         "Cache-Control": "no-store",
+        "X-Processing-Cache": "miss",
       },
     });
   } catch (error) {
