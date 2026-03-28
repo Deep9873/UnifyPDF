@@ -8,6 +8,7 @@ import {
 } from "@/lib/usage/anonymous-limit";
 
 const FILE_RETENTION_MS = 30 * 60 * 1000; // 30 minutes
+type PrismaTransactionClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 function startOfToday(): Date {
   const now = new Date();
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     return res;
   }
 
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async (tx: PrismaTransactionClient) => {
     const currentUser = await tx.user.findUnique({
       where: { id: auth.user.id },
       select: { dailyUses: true, dailyResetAt: true },
