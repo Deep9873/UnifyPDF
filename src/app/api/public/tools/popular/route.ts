@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+type PopularToolRow = {
+  tool: string;
+  _count: {
+    _all: number;
+  };
+};
+
 export async function GET() {
   try {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -13,7 +20,7 @@ export async function GET() {
     });
 
     return NextResponse.json({
-      tools: rows.map((row) => ({
+      tools: rows.map((row: PopularToolRow) => ({
         tool: row.tool,
         count: row._count._all,
       })),
@@ -23,4 +30,3 @@ export async function GET() {
     return NextResponse.json({ tools: [] });
   }
 }
-
