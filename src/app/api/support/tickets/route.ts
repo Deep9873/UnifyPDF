@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SupportTicketSenderType, SupportTicketStatus } from "@prisma/client";
+import { SupportTicketSenderType, SupportTicketStatus } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
 import { parseTicketAttachmentFiles, saveTicketAttachments } from "@/lib/support/tickets";

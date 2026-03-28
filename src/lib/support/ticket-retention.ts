@@ -1,4 +1,4 @@
-import { SupportTicketStatus } from "@prisma/client";
+import { SupportTicketStatus } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 import { deleteTicketFiles } from "@/lib/support/tickets";
 

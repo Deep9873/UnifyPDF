@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { signJwt } from "@/lib/auth/jwt";
-import { UserStatus } from "@prisma/client";
+import { UserStatus } from "@/lib/db/enums";
 import { buildSessionCookieOptions } from "@/lib/auth/cookies";
 import {
     isSafeForAuthFields,

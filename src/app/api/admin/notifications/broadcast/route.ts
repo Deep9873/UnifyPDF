@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { NotificationChannel } from "@prisma/client";
+import { NotificationChannel } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";

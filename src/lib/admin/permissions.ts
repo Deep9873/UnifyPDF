@@ -1,4 +1,4 @@
-import { AdminRole } from "@prisma/client";
+import { AdminRole } from "@/lib/db/enums";
 
 export const ADMIN_PERMISSIONS = {
   dashboardRead: "dashboard.read",

@@ -1,4 +1,4 @@
-import { AdminRole, UserStatus } from "@prisma/client";
+import { AdminRole, UserStatus } from "@/lib/db/enums";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyJwt } from "@/lib/auth/jwt";
@@ -68,4 +68,3 @@ export async function requireAdmin(
     },
   };
 }
-

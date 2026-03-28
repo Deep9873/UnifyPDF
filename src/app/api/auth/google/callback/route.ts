@@ -4,7 +4,7 @@ import {
   AuthProvider,
   Plan,
   UserStatus,
-} from "@prisma/client";
+} from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 import { signJwt } from "@/lib/auth/jwt";
 import {

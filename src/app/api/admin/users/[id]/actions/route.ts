@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Plan, UserStatus } from "@prisma/client";
+import { Plan, UserStatus } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";

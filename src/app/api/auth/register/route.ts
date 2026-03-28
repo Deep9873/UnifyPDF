@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { signJwt } from "@/lib/auth/jwt";
 import { isDisposableEmail } from "@/lib/auth/disposable-email";
-import { AdminRole, AuthProvider, Plan, UserStatus } from "@prisma/client";
+import { AdminRole, AuthProvider, Plan, UserStatus } from "@/lib/db/enums";
 import { buildSessionCookieOptions } from "@/lib/auth/cookies";
 import {
     isSafeForAuthFields,

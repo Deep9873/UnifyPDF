@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SupportTicketSenderType } from "@prisma/client";
+import { SupportTicketSenderType } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
 
@@ -33,4 +33,3 @@ export async function POST(
 
   return NextResponse.json({ success: true, updated: result.count });
 }
-

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { Plan } from "@prisma/client";
+import { Plan } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 
 const fallback = {

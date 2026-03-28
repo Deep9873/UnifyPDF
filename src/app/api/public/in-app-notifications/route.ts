@@ -1,4 +1,4 @@
-import { NotificationChannel } from "@prisma/client";
+import { NotificationChannel } from "@/lib/db/enums";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";

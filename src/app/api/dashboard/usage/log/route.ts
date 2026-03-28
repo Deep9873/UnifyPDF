@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ProcessingStatus } from "@prisma/client";
+import { ProcessingStatus } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
 import {

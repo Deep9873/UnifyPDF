@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AdminRole } from "@prisma/client";
+import { AdminRole } from "@/lib/db/enums";
 import { AdminPermission } from "@/lib/admin/permissions";
 import { requireAdmin } from "@/lib/admin/auth";
 import { checkAdminRateLimit } from "@/lib/admin/rate-limit";

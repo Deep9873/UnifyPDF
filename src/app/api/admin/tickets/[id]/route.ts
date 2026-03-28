@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
-import { SupportTicketStatus } from "@prisma/client";
+import { SupportTicketStatus } from "@/lib/db/enums";
 import { getTicketDeleteAfterDate } from "@/lib/support/ticket-retention";
 
 export async function GET(
