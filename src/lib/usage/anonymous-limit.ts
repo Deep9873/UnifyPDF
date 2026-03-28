@@ -6,6 +6,7 @@ import { getUserFromSession } from "@/lib/auth/session";
 export const ANON_DEVICE_COOKIE = "unifypdf_device_id";
 const ANON_LIMIT_SETTING_KEY = "anonymous_usage_limit";
 const DEFAULT_LIMIT = 10;
+const CONFIG_CACHE_TTL_MS = 60_000;
 
 export type AnonymousUsageLimitConfig = {
   enabled: boolean;
@@ -56,14 +57,25 @@ function normalizeConfig(raw: unknown): AnonymousUsageLimitConfig {
   return { enabled, dailyLimit };
 }
 
+let cachedAnonymousConfig: { value: AnonymousUsageLimitConfig; expiresAt: number } | null = null;
+
 export async function getAnonymousUsageLimitConfig(): Promise<AnonymousUsageLimitConfig> {
+  const now = Date.now();
+  if (cachedAnonymousConfig && cachedAnonymousConfig.expiresAt > now) {
+    return cachedAnonymousConfig.value;
+  }
+
   try {
     const setting = await prisma.systemSetting.findUnique({
       where: { key: ANON_LIMIT_SETTING_KEY },
       select: { value: true },
     });
-
-    return normalizeConfig(setting?.value);
+    const config = normalizeConfig(setting?.value);
+    cachedAnonymousConfig = {
+      value: config,
+      expiresAt: now + CONFIG_CACHE_TTL_MS,
+    };
+    return config;
   } catch (error) {
     console.error("Anonymous config fallback (DB unavailable):", error);
     // Fail-open for availability when database is temporarily unavailable.

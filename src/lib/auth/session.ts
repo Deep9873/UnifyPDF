@@ -33,7 +33,15 @@ export type SessionAuthResult =
         | "session_unavailable";
     };
 
+const requestSessionCache = new WeakMap<NextRequest, Promise<SessionAuthResult>>();
+
 export async function getUserFromSession(req: NextRequest): Promise<SessionAuthResult> {
+  const cached = requestSessionCache.get(req);
+  if (cached) {
+    return cached;
+  }
+
+  const sessionPromise = (async (): Promise<SessionAuthResult> => {
   const token = req.cookies.get("token")?.value;
   if (!token) {
     return { ok: false, reason: "missing_token" };
@@ -155,4 +163,8 @@ export async function getUserFromSession(req: NextRequest): Promise<SessionAuthR
     console.error("Session lookup error:", error);
     return { ok: false, reason: "session_unavailable" };
   }
+  })();
+
+  requestSessionCache.set(req, sessionPromise);
+  return sessionPromise;
 }
