@@ -164,6 +164,7 @@ const TOOL_SEEDS: Seed[] = [
   { slug: "youtube-video-downloader", keyword: "YouTube Video Downloader", name: "YouTube Downloader", shortAction: "download videos in full hd", route: "/tools/youtube-downloader", actionVerb: "Download YouTube Videos Fast" },
   { slug: "youtube-shorts-downloader", keyword: "YouTube Shorts Downloader", name: "Shorts Downloader", shortAction: "download shorts in hd quality", route: "/tools/shorts-downloader", actionVerb: "Download Shorts Fast" },
   { slug: "instagram-reels-downloader", keyword: "Instagram Reels Downloader", name: "Reels Downloader", shortAction: "download reels and extract audio", route: "/tools/reels-downloader", actionVerb: "Download Reels Fast" },
+  { slug: "instagram-post-downloader", keyword: "Instagram Post Downloader", name: "Instagram Post Downloader", shortAction: "download instagram posts in original quality", route: "/tools/instagram-post-downloader", actionVerb: "Download Instagram Posts Fast" },
 ];
 
 export const TOOL_SEO_ENTRIES: ToolSeoEntry[] = TOOL_SEEDS.map(makeEntry);

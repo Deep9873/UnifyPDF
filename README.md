@@ -145,6 +145,28 @@ vercel
 # Or connect repo on vercel.com
 ```
 
+## Split Deployment: Vercel + Oracle
+
+Recommended for this project:
+
+- Vercel: Next.js frontend, auth pages, dashboard, admin, SEO pages
+- Oracle: heavy processing APIs under a separate API subdomain
+
+Use a shared root domain, for example:
+
+- `www.unifypdf.com` -> Vercel
+- `api.unifypdf.com` -> Oracle
+
+Required environment variables:
+
+- `NEXT_PUBLIC_APP_URL=https://www.unifypdf.com`
+- `NEXT_PUBLIC_API_BASE_URL=https://api.unifypdf.com`
+- `APP_URL=https://www.unifypdf.com`
+- `FRONTEND_ORIGINS=https://www.unifypdf.com`
+- `COOKIE_DOMAIN=.unifypdf.com`
+
+This setup allows login cookies to be shared across subdomains while large file uploads go directly to Oracle.
+
 ## 📄 License
 
 MIT License — use freely for personal or commercial projects.

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
 import { getPlanMaxUploadMb } from "@/lib/server/upload-limits";
+import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 import { FREE_PLAN_LIMITS } from "@/lib/constants";
 
 export async function GET(req: NextRequest) {
@@ -12,7 +13,11 @@ export async function GET(req: NextRequest) {
 
   try {
     const auth = await getUserFromSession(req);
-    const maxFileSizeMb = getPlanMaxUploadMb(auth.ok ? auth.user.plan : "FREE");
+    const accessPlan = resolveToolAccessPlan({
+      isAuthenticated: auth.ok,
+      storedPlan: auth.ok ? auth.user.plan : "FREE",
+    });
+    const maxFileSizeMb = getPlanMaxUploadMb(accessPlan, auth.ok);
 
     const setting = await prisma.toolSetting.findUnique({
       where: { toolKey },
@@ -36,7 +41,11 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     console.error("Tool settings fallback (DB unavailable):", error);
     const auth = await getUserFromSession(req).catch(() => ({ ok: false } as const));
-    const maxFileSizeMb = getPlanMaxUploadMb(auth.ok ? auth.user.plan : "FREE");
+    const accessPlan = resolveToolAccessPlan({
+      isAuthenticated: auth.ok,
+      storedPlan: auth.ok ? auth.user.plan : "FREE",
+    });
+    const maxFileSizeMb = getPlanMaxUploadMb(accessPlan, auth.ok);
     return NextResponse.json({
       toolKey,
       enabled: true,

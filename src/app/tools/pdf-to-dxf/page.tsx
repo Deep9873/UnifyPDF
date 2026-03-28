@@ -5,6 +5,7 @@ import { DraftingCompass } from "lucide-react";
 import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
+import { buildApiUrl } from "@/lib/client/api-base";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { useFileStore } from "@/lib/store";
 
@@ -59,9 +60,10 @@ export default function PdfToDxfPage() {
             formData.append("scale", scale);
             formData.append("priorityProcessing", options?.priority ? "1" : "0");
 
-            const response = await fetch("/api/convert/pdf-to-dxf", {
+            const response = await fetch(buildApiUrl("/api/convert/pdf-to-dxf"), {
                 method: "POST",
                 body: formData,
+                credentials: "include",
             });
 
             if (!response.ok) {

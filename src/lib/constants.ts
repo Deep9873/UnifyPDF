@@ -296,6 +296,16 @@ export const PDF_TOOLS: Tool[] = [
         category: "media",
     },
     {
+        id: "instagram-post-downloader",
+        name: "Instagram Post Downloader",
+        description: "Download Instagram posts in their available quality",
+        icon: Instagram,
+        color: "text-fuchsia-600",
+        bgColor: "bg-fuchsia-50",
+        href: "/tools/instagram-post-downloader",
+        category: "media",
+    },
+    {
         id: "pdf-to-jpg",
         name: "PDF to JPG",
         description: "Convert PDF pages to JPG images",

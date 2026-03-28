@@ -8,6 +8,7 @@ import { enforceUsageLimitForRequest } from "@/lib/usage/anonymous-limit";
 import { getUserFromSession } from "@/lib/auth/session";
 import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/upload-limits";
 import { getEnvInt } from "@/lib/server/runtime-env";
+import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 
 export const runtime = "nodejs";
 
@@ -204,7 +205,10 @@ export async function POST(req: NextRequest) {
   const usageBlocked = await enforceUsageLimitForRequest(req);
   if (usageBlocked) return usageBlocked;
   const auth = await getUserFromSession(req);
-  const plan = auth.ok ? auth.user.plan : "FREE";
+  const plan = resolveToolAccessPlan({
+    isAuthenticated: auth.ok,
+    storedPlan: auth.ok ? auth.user.plan : "FREE",
+  });
 
   const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-pdf-hpgl-"));
 
@@ -222,9 +226,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Uploaded file is empty." }, { status: 400 });
     }
 
-    const maxSize = getPlanMaxUploadBytes(plan);
+    const maxSize = getPlanMaxUploadBytes(plan, auth.ok);
     if (file.size > maxSize) {
-      return NextResponse.json({ error: getPlanMaxUploadError(plan) }, { status: 413 });
+      return NextResponse.json(
+        { error: getPlanMaxUploadError(plan, auth.ok) },
+        { status: 413 }
+      );
     }
 
     const ext = path.extname(file.name).toLowerCase();

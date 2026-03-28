@@ -12,6 +12,7 @@ import { runWithProcessingQueue } from "@/lib/security/processing-queue";
 import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/upload-limits";
 import { queueBusyResponse } from "@/lib/security/queue-busy-response";
 import { getEnvInt } from "@/lib/server/runtime-env";
+import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 
 export const runtime = "nodejs";
 
@@ -32,7 +33,10 @@ export async function POST(req: NextRequest) {
     if (usageBlocked) return usageBlocked;
 
     const auth = await getUserFromSession(req);
-    const queueTier = auth.ok && auth.user.plan === "PRO" ? "PRO" : "FREE";
+    const queueTier = resolveToolAccessPlan({
+        isAuthenticated: auth.ok,
+        storedPlan: auth.ok ? auth.user.plan : "FREE",
+    });
 
     const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-ppt-"));
 
@@ -54,9 +58,12 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: "Uploaded file is empty." }, { status: 400 });
         }
 
-        const maxSize = getPlanMaxUploadBytes(queueTier);
+        const maxSize = getPlanMaxUploadBytes(queueTier, auth.ok);
         if (file.size > maxSize) {
-            return NextResponse.json({ error: getPlanMaxUploadError(queueTier) }, { status: 413 });
+            return NextResponse.json(
+                { error: getPlanMaxUploadError(queueTier, auth.ok) },
+                { status: 413 }
+            );
         }
 
         const ext = path.extname(file.name).toLowerCase();

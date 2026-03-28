@@ -6,6 +6,7 @@ import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
+import { buildApiUrl } from "@/lib/client/api-base";
 import { useFileStore } from "@/lib/store";
 
 export default function PdfToPowerPointPage() {
@@ -27,9 +28,10 @@ export default function PdfToPowerPointPage() {
       formData.append("file", sourceFile);
       formData.append("priorityProcessing", options?.priority ? "1" : "0");
 
-      const response = await fetch("/api/convert/pdf-to-powerpoint", {
+      const response = await fetch(buildApiUrl("/api/convert/pdf-to-powerpoint"), {
         method: "POST",
         body: formData,
+        credentials: "include",
       });
 
       if (!response.ok) {

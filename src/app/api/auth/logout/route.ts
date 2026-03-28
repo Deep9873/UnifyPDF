@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { buildExpiredSessionCookieOptions } from "@/lib/auth/cookies";
 
 // POST /api/auth/logout
 export async function POST(req: NextRequest) {
@@ -12,18 +13,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const isHttps =
-      req.nextUrl.protocol === "https:" ||
-      req.headers.get("x-forwarded-proto") === "https";
-
     const res = NextResponse.json({ success: true });
-    res.cookies.set("token", "", {
-      httpOnly: true,
-      secure: isHttps,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 0,
-    });
+    res.cookies.set("token", "", buildExpiredSessionCookieOptions(req));
     return res;
   } catch (error) {
     const message =

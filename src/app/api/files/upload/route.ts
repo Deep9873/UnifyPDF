@@ -4,6 +4,7 @@ import path from "path";
 import { enforceUsageLimitForRequest } from "@/lib/usage/anonymous-limit";
 import { getUserFromSession } from "@/lib/auth/session";
 import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/upload-limits";
+import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 
 const UPLOAD_DIR = path.join(process.cwd(), "uploads");
 const FILE_RETENTION_MS = 30 * 60 * 1000; // 30 minutes
@@ -27,11 +28,14 @@ export async function POST(req: NextRequest) {
         }
 
         const auth = await getUserFromSession(req);
-        const plan = auth.ok ? auth.user.plan : "FREE";
-        const maxSize = getPlanMaxUploadBytes(plan);
+        const plan = resolveToolAccessPlan({
+            isAuthenticated: auth.ok,
+            storedPlan: auth.ok ? auth.user.plan : "FREE",
+        });
+        const maxSize = getPlanMaxUploadBytes(plan, auth.ok);
         if (file.size > maxSize) {
             return NextResponse.json(
-                { error: getPlanMaxUploadError(plan) },
+                { error: getPlanMaxUploadError(plan, auth.ok) },
                 { status: 413 }
             );
         }

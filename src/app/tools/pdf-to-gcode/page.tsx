@@ -6,6 +6,7 @@ import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
+import { buildApiUrl } from "@/lib/client/api-base";
 import { useFileStore } from "@/lib/store";
 
 type CadUnit = "pt" | "in" | "mm" | "cm" | "m";
@@ -57,9 +58,10 @@ export default function PdfToGcodePage() {
       formData.append("scale", scale);
       formData.append("priorityProcessing", options?.priority ? "1" : "0");
 
-      const response = await fetch("/api/convert/pdf-to-gcode", {
+      const response = await fetch(buildApiUrl("/api/convert/pdf-to-gcode"), {
         method: "POST",
         body: formData,
+        credentials: "include",
       });
 
       if (!response.ok) {

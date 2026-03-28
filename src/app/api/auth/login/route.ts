@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { signJwt } from "@/lib/auth/jwt";
 import { UserStatus } from "@prisma/client";
+import { buildSessionCookieOptions } from "@/lib/auth/cookies";
 import {
     isSafeForAuthFields,
     isValidEmail,
@@ -133,17 +134,7 @@ export async function POST(req: NextRequest) {
             token,
         });
 
-        const isHttps =
-            req.nextUrl.protocol === "https:" ||
-            req.headers.get("x-forwarded-proto") === "https";
-
-        response.cookies.set("token", token, {
-            httpOnly: true,
-            secure: isHttps,
-            sameSite: "lax",
-            path: "/",
-            maxAge: 7 * 24 * 60 * 60,
-        });
+        response.cookies.set("token", token, buildSessionCookieOptions(req, 7 * 24 * 60 * 60));
 
         return response;
     } catch (error) {

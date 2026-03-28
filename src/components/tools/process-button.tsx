@@ -10,7 +10,6 @@ import {
     AlertCircle,
     RotateCw,
     X,
-    Crown,
     LogIn,
     ExternalLink,
     Zap,
@@ -71,7 +70,7 @@ export function ProcessButton({
     const [result, setResult] = useState<Blob | null>(null);
     const [progress, setProgress] = useState(0);
     const [gateModal, setGateModal] = useState<null | {
-        mode: "usage_limit" | "premium_bulk" | "premium_priority";
+        mode: "usage_limit" | "auth_bulk" | "auth_priority";
         title: string;
         description: string;
     }>(null);
@@ -85,7 +84,7 @@ export function ProcessButton({
 
     const activeFile = files[activeIndex];
     const isBulkRequest = enableBulkProcessing && files.length > 1;
-    const isProUser = user?.plan === "PRO";
+    const hasSignedInAccess = Boolean(user?.id);
 
     useEffect(() => {
         onProcessRef.current = onProcess;
@@ -96,10 +95,10 @@ export function ProcessButton({
     }, [outputFilename]);
 
     useEffect(() => {
-        if (!isProUser && priorityEnabled) {
+        if (!hasSignedInAccess && priorityEnabled) {
             setPriorityEnabled(false);
         }
-    }, [isProUser, priorityEnabled]);
+    }, [hasSignedInAccess, priorityEnabled]);
 
     const getExt = (name: string) => {
         const idx = name.lastIndexOf(".");
@@ -230,7 +229,7 @@ export function ProcessButton({
         try {
             const blob = await withTimeout(
                 onProcessRef.current({
-                    priority: isProUser && priorityEnabled,
+                    priority: hasSignedInAccess && priorityEnabled,
                     fileOverride: activeFile
                         ? {
                             file: activeFile.file,
@@ -244,7 +243,11 @@ export function ProcessButton({
             );
             clearInterval(interval);
             setProgress(100);
-            setResultName(outputFilename);
+            const blobName =
+                blob && typeof blob === "object" && "name" in blob
+                    ? (blob as Blob & { name?: string }).name
+                    : undefined;
+            setResultName(blobName || outputFilename);
 
             await logUsage({
                 inputName: activeFile?.name || "document.pdf",
@@ -279,8 +282,8 @@ export function ProcessButton({
         setErrorMessage(null);
         setStatus("processing");
         setProgress(5);
-        let currentPlan = user?.plan;
-        if (!currentPlan) {
+        let hasExtendedAccess = hasSignedInAccess;
+        if (!hasExtendedAccess) {
             try {
                 const { json: meJson } = await fetchJsonWithTimeout<AuthMeResponse | null>(
                     "/api/auth/me",
@@ -295,21 +298,21 @@ export function ProcessButton({
                         ...meJson.user,
                         name: meJson.user.name ?? "",
                     });
-                    currentPlan = meJson.user.plan;
+                    hasExtendedAccess = true;
                 }
             } catch {
                 // Keep fallback behavior.
             }
         }
 
-        if (currentPlan !== "PRO") {
+        if (!hasExtendedAccess) {
             setStatus("idle");
             setProgress(0);
             setGateModal({
-                mode: "premium_bulk",
-                title: "Premium feature",
+                mode: "auth_bulk",
+                title: "Log in to use bulk processing",
                 description:
-                    "Bulk processing is available only for Premium users. Contact us on Instagram to buy Premium access.",
+                    "Bulk processing is available for signed-in users. Log in once to process multiple files in one run.",
             });
             return;
         }
@@ -324,7 +327,7 @@ export function ProcessButton({
             ? templateOutputBase.slice(templateInputBase.length)
             : "-processed";
         const templateExt = getExt(outputFilename) || ".pdf";
-        const canUsePriority = currentPlan === "PRO" && priorityEnabled;
+        const canUsePriority = hasExtendedAccess && priorityEnabled;
 
         let successCount = 0;
         let failedCount = 0;
@@ -441,19 +444,19 @@ export function ProcessButton({
                         type="button"
                         onClick={() => {
                             if (!enableBulkProcessing && files.length <= 1) return;
-                            if (!isProUser) {
+                            if (!hasSignedInAccess) {
                                 setGateModal({
-                                    mode: "premium_bulk",
-                                    title: "Bulk processing is Pro-only",
+                                    mode: "auth_bulk",
+                                    title: "Log in to use bulk processing",
                                     description:
-                                        "Process multiple files in one click with Pro. Upgrade to unlock batch workflows.",
+                                        "Sign in to process multiple files in one click and keep your workflow moving.",
                                 });
                             }
                         }}
                         className={cn(
                             "rounded-2xl border p-4 text-left transition",
                             enableBulkProcessing
-                                ? isProUser
+                                ? hasSignedInAccess
                                     ? "border-emerald-200 bg-emerald-50"
                                     : "border-amber-200 bg-amber-50 hover:border-amber-300"
                                 : "border-gray-200 bg-gray-50"
@@ -465,14 +468,14 @@ export function ProcessButton({
                                 <p className="text-sm font-semibold text-slate-900">Bulk Upload</p>
                             </div>
                             {enableBulkProcessing ? (
-                                isProUser ? (
+                                hasSignedInAccess ? (
                                     <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                                         Active
                                     </span>
                                 ) : (
                                     <span className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                                         <Lock className="h-3 w-3" />
-                                        Pro
+                                        Login
                                     </span>
                                 )
                             ) : (
@@ -491,12 +494,12 @@ export function ProcessButton({
                     <button
                         type="button"
                         onClick={() => {
-                            if (!isProUser) {
+                            if (!hasSignedInAccess) {
                                 setGateModal({
-                                    mode: "premium_priority",
-                                    title: "Priority processing is Pro-only",
+                                    mode: "auth_priority",
+                                    title: "Log in to enable priority processing",
                                     description:
-                                        "Get faster turnaround with priority queueing. Upgrade to Pro to enable this mode.",
+                                        "Priority processing is available for signed-in users. Log in to enable faster queue handling.",
                                 });
                                 return;
                             }
@@ -504,7 +507,7 @@ export function ProcessButton({
                         }}
                         className={cn(
                             "rounded-2xl border p-4 text-left transition",
-                            isProUser
+                            hasSignedInAccess
                                 ? priorityEnabled
                                     ? "border-violet-300 bg-violet-50"
                                     : "border-gray-200 bg-white hover:border-violet-200"
@@ -516,7 +519,7 @@ export function ProcessButton({
                                 <Zap className="h-4 w-4 text-slate-700" />
                                 <p className="text-sm font-semibold text-slate-900">Priority Processing</p>
                             </div>
-                            {isProUser ? (
+                            {hasSignedInAccess ? (
                                 <span
                                     className={cn(
                                         "rounded-md px-2 py-0.5 text-[10px] font-bold uppercase",
@@ -530,14 +533,14 @@ export function ProcessButton({
                             ) : (
                                 <span className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                                     <Lock className="h-3 w-3" />
-                                    Pro
+                                    Login
                                 </span>
                             )}
                         </div>
                         <p className="mt-2 text-xs text-slate-600">
-                            {isProUser
+                            {hasSignedInAccess
                                 ? "Toggle to prioritize this job in processing queues."
-                                : "Upgrade to enable faster queue priority for processing."}
+                                : "Sign in to enable faster queue priority for processing."}
                         </p>
                     </button>
                 </div>
@@ -655,11 +658,7 @@ export function ProcessButton({
                         >
                             <div className="mb-3 flex items-start justify-between">
                                 <div className="flex items-center gap-2">
-                                    {gateModal.mode === "premium_bulk" || gateModal.mode === "premium_priority" ? (
-                                        <Crown className="h-5 w-5 text-amber-500" />
-                                    ) : (
-                                        <LogIn className="h-5 w-5 text-brand-primary" />
-                                    )}
+                                    <LogIn className="h-5 w-5 text-brand-primary" />
                                     <h3 className="text-base font-bold text-slate-900">{gateModal.title}</h3>
                                 </div>
                                 <button
@@ -673,7 +672,9 @@ export function ProcessButton({
                             <p className="text-sm leading-6 text-slate-600">{gateModal.description}</p>
 
                             <div className="mt-5 flex flex-wrap gap-2">
-                                {gateModal.mode === "usage_limit" && (
+                                {(gateModal.mode === "usage_limit" ||
+                                    gateModal.mode === "auth_bulk" ||
+                                    gateModal.mode === "auth_priority") && (
                                     <button
                                         onClick={() => {
                                             setGateModal(null);

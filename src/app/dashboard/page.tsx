@@ -245,8 +245,6 @@ export default function DashboardPage() {
       .slice(0, 12);
   }, [platformToolRank, toolSearch]);
 
-  const isPro = data?.user.plan === "PRO";
-
   return (
     <div className="min-h-screen bg-gray-50 flex">
       <aside
@@ -291,24 +289,6 @@ export default function DashboardPage() {
           ))}
         </nav>
 
-        {!isPro && (
-          <div className="px-4 pb-4">
-            <div className="rounded-2xl bg-gradient-to-br from-primary-500 to-secondary-500 p-4 text-white">
-              <Crown className="mb-2 h-5 w-5" />
-              <p className="text-sm font-semibold">Go Pro</p>
-              <p className="mt-1 text-xs text-white/85">
-                Unlock bulk uploads, priority processing, and unlimited operations.
-              </p>
-              <Link
-                href="/pricing"
-                className="mt-3 block rounded-xl bg-white/20 px-3 py-2 text-center text-xs font-semibold backdrop-blur hover:bg-white/30"
-              >
-                Buy Pro
-              </Link>
-            </div>
-          </div>
-        )}
-
         <div className="absolute bottom-0 left-0 right-0 p-4">
           <p className="rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-xs text-gray-500">
             Manage your account from the profile menu in the top-right corner.
@@ -340,7 +320,7 @@ export default function DashboardPage() {
             </Link>
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-accent-50 text-accent-600 text-xs font-medium">
               <span className="w-2 h-2 bg-accent-500 rounded-full animate-pulse" />
-              {data?.user.plan || "FREE"} Plan
+              Full Access Enabled
             </div>
             <div ref={profileMenuRef} className="relative">
               <button
@@ -417,14 +397,8 @@ export default function DashboardPage() {
                 color: "text-secondary-500",
               },
               {
-                label: "Pro Days Left",
-                value: loading
-                  ? "..."
-                  : data?.user.plan === "PRO"
-                  ? data?.user.subscriptionDaysLeft === null
-                    ? "No expiry"
-                    : String(data?.user.subscriptionDaysLeft)
-                  : "Free Plan",
+                label: "Access Level",
+                value: loading ? "..." : "Full Access",
                 icon: Crown,
                 color: "text-purple-500",
               },

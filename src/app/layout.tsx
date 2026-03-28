@@ -6,11 +6,14 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { UserHydrator } from "@/components/auth/user-hydrator";
 import { MaintenanceBanner } from "@/components/system/maintenance-banner";
 import { GlobalAnnouncement } from "@/components/system/global-announcement";
+import { SITE_URL } from "@/lib/seo/config";
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
 });
+
+const googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
 
 export const metadata: Metadata = {
   title: "UnifyPDF - All-in-One PDF Toolkit",
@@ -25,6 +28,7 @@ export const metadata: Metadata = {
     "online PDF editor",
     "free PDF tools",
   ],
+  metadataBase: new URL(SITE_URL),
   icons: {
     icon: "/logo.png",
     shortcut: "/logo.png",
@@ -37,6 +41,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     siteName: "UnifyPDF",
+    url: SITE_URL,
   },
   twitter: {
     card: "summary_large_image",
@@ -47,6 +52,7 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  verification: googleSiteVerification ? { google: googleSiteVerification } : undefined,
 };
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";

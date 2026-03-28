@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 type RateLimitEntry = { count: number; resetAt: number };
-type PlanTier = "ANON" | "FREE" | "PRO";
+type PlanTier = "ANON" | "PRO";
 
 const EDGE_RATE_LIMIT_STORE_KEY = "__unifypdf_edge_rate_limit_store__";
 
@@ -24,6 +24,41 @@ function readClientIp(request: NextRequest): string {
   );
 }
 
+function readAllowedOrigins(): string[] {
+  const raw = [
+    process.env.FRONTEND_ORIGINS,
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.APP_URL,
+  ]
+    .filter(Boolean)
+    .join(",");
+
+  return raw
+    .split(",")
+    .map((value) => value.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+}
+
+function buildCorsHeaders(request: NextRequest): Headers | null {
+  const origin = request.headers.get("origin")?.replace(/\/+$/, "");
+  if (!origin) return null;
+
+  const allowedOrigins = readAllowedOrigins();
+  if (!allowedOrigins.includes(origin)) return null;
+
+  const headers = new Headers();
+  headers.set("Access-Control-Allow-Origin", origin);
+  headers.set("Access-Control-Allow-Credentials", "true");
+  headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+  headers.set(
+    "Access-Control-Allow-Headers",
+    request.headers.get("access-control-request-headers") ||
+      "Content-Type, Authorization, X-Requested-With"
+  );
+  headers.set("Vary", "Origin");
+  return headers;
+}
+
 function hitRateLimit(
   key: string,
   limit: number,
@@ -33,7 +68,6 @@ function hitRateLimit(
   const store = getRateLimitStore();
   const existing = store.get(key);
 
-  // Opportunistic cleanup to keep memory bounded.
   if (store.size > 10_000 && Math.random() < 0.02) {
     for (const [entryKey, entry] of store.entries()) {
       if (entry.resetAt <= now) {
@@ -82,9 +116,7 @@ function hasAdminRole(payload: Record<string, unknown> | null): boolean {
 }
 
 function getPlanTier(payload: Record<string, unknown> | null): PlanTier {
-  if (!payload) return "ANON";
-  const plan = String(payload.plan || "").toUpperCase();
-  return plan === "PRO" ? "PRO" : "FREE";
+  return payload ? "PRO" : "ANON";
 }
 
 function isExpired(payload: Record<string, unknown> | null): boolean {
@@ -93,7 +125,7 @@ function isExpired(payload: Record<string, unknown> | null): boolean {
   return Date.now() >= exp * 1000;
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const token = request.cookies.get("token")?.value;
   const payload = token ? readPayload(token) : null;
@@ -105,7 +137,14 @@ export function middleware(request: NextRequest) {
   const isLoginApi = path === "/api/auth/login";
   const isRegisterApi = path === "/api/auth/register";
   const isProcessApi = path === "/api/process";
+  const isFileUploadApi = path === "/api/files/upload";
   const isToolOrConvertApi = path.startsWith("/api/tools/") || path.startsWith("/api/convert/");
+  const isWorkerFacingApi = isProcessApi || isToolOrConvertApi || isFileUploadApi;
+  const corsHeaders = isWorkerFacingApi ? buildCorsHeaders(request) : null;
+
+  if (request.method === "OPTIONS" && isWorkerFacingApi && corsHeaders) {
+    return new NextResponse(null, { status: 204, headers: corsHeaders });
+  }
 
   if (isLoginApi || isRegisterApi) {
     const limit = isLoginApi ? 45 : 20;
@@ -128,7 +167,7 @@ export function middleware(request: NextRequest) {
 
   if (isProcessApi || isToolOrConvertApi) {
     const tier = getPlanTier(payload);
-    const limit = tier === "PRO" ? 240 : tier === "FREE" ? 120 : 60;
+    const limit = tier === "PRO" ? 240 : 60;
     const subject =
       typeof payload?.userId === "string" && payload.userId
         ? `user:${payload.userId}`
@@ -172,6 +211,11 @@ export function middleware(request: NextRequest) {
   }
 
   const response = NextResponse.next();
+  if (corsHeaders) {
+    corsHeaders.forEach((value, key) => {
+      response.headers.set(key, value);
+    });
+  }
   const isHttps =
     request.nextUrl.protocol === "https:" ||
     request.headers.get("x-forwarded-proto") === "https";
@@ -195,6 +239,7 @@ export const config = {
     "/api/process/:path*",
     "/api/tools/:path*",
     "/api/convert/:path*",
+    "/api/files/upload",
     "/api/auth/login",
     "/api/auth/register",
   ],

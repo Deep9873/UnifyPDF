@@ -6,6 +6,7 @@ import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
+import { buildApiUrl } from "@/lib/client/api-base";
 import { useFileStore } from "@/lib/store";
 import { cn, formatFileSize } from "@/lib/utils";
 
@@ -51,9 +52,10 @@ export default function CompressPDFPage() {
             formData.append("targetMode", hasTarget ? "manual" : "auto");
             formData.append("priorityProcessing", options?.priority ? "1" : "0");
 
-            const res = await fetch("/api/tools/compress", {
+            const res = await fetch(buildApiUrl("/api/tools/compress"), {
                 method: "POST",
                 body: formData,
+                credentials: "include",
             });
 
             if (!res.ok) {

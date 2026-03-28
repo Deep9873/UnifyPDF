@@ -7,6 +7,11 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { signJwt } from "@/lib/auth/jwt";
+import {
+  buildExpiredSessionCookieOptions,
+  buildSessionCookieOptions,
+} from "@/lib/auth/cookies";
+import { getGoogleAppUrl, getGoogleRedirectUri } from "@/lib/auth/google-oauth";
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo";
@@ -22,33 +27,11 @@ type GoogleTokenInfo = {
   exp?: string;
 };
 
-function getAppUrl(req: NextRequest): string {
-  const fromEnv =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_URL?.trim();
-  if (fromEnv) return fromEnv.replace(/\/+$/, "");
-  return req.nextUrl.origin;
-}
-
-function getRedirectUri(req: NextRequest): string {
-  const fromEnv = process.env.GOOGLE_REDIRECT_URI?.trim();
-  if (fromEnv) return fromEnv;
-  return `${getAppUrl(req)}/api/auth/google/callback`;
-}
-
 function authRedirect(req: NextRequest, error: string) {
-  const url = new URL("/auth/login", getAppUrl(req));
+  const url = new URL("/auth/login", getGoogleAppUrl(req));
   url.searchParams.set("error", error);
   const res = NextResponse.redirect(url);
-  const isHttps =
-    req.nextUrl.protocol === "https:" ||
-    req.headers.get("x-forwarded-proto") === "https";
-  res.cookies.set(OAUTH_STATE_COOKIE, "", {
-    httpOnly: true,
-    secure: isHttps,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-  });
+  res.cookies.set(OAUTH_STATE_COOKIE, "", buildExpiredSessionCookieOptions(req));
   return res;
 }
 
@@ -86,7 +69,7 @@ export async function GET(req: NextRequest) {
         code,
         client_id: clientId,
         client_secret: clientSecret,
-        redirect_uri: getRedirectUri(req),
+        redirect_uri: getGoogleRedirectUri(req),
         grant_type: "authorization_code",
       }),
       cache: "no-store",
@@ -208,27 +191,11 @@ export async function GET(req: NextRequest) {
     const redirectPath = String(user.adminRole).includes("ADMIN")
       ? "/admin"
       : "/dashboard";
-    const redirectUrl = new URL(redirectPath, getAppUrl(req));
+    const redirectUrl = new URL(redirectPath, getGoogleAppUrl(req));
 
     const res = NextResponse.redirect(redirectUrl);
-    const isHttps =
-      req.nextUrl.protocol === "https:" ||
-      req.headers.get("x-forwarded-proto") === "https";
-
-    res.cookies.set("token", token, {
-      httpOnly: true,
-      secure: isHttps,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 7 * 24 * 60 * 60,
-    });
-    res.cookies.set(OAUTH_STATE_COOKIE, "", {
-      httpOnly: true,
-      secure: isHttps,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 0,
-    });
+    res.cookies.set("token", token, buildSessionCookieOptions(req, 7 * 24 * 60 * 60));
+    res.cookies.set(OAUTH_STATE_COOKIE, "", buildExpiredSessionCookieOptions(req));
 
     return res;
   } catch (error) {

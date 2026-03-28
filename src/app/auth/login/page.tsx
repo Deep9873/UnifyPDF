@@ -24,6 +24,8 @@ export default function LoginPage() {
         const map: Record<string, string> = {
             google_access_denied: "Google sign-in was cancelled.",
             google_invalid_callback: "Google sign-in callback is invalid.",
+            google_invalid_redirect_uri: "Google sign-in redirect URI is invalid. Check your app URL settings.",
+            google_insecure_redirect_uri: "Google sign-in needs HTTPS on a real domain, or localhost for local testing.",
             google_state_mismatch: "Google sign-in failed security validation. Please try again.",
             google_not_configured: "Google sign-in is not configured.",
             google_token_exchange_failed: "Unable to complete Google sign-in. Please try again.",

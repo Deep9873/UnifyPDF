@@ -4,6 +4,7 @@ import { FileText } from "lucide-react";
 import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
+import { buildApiUrl } from "@/lib/client/api-base";
 import { useFileStore } from "@/lib/store";
 
 export default function WordToPdfPage() {
@@ -20,9 +21,10 @@ export default function WordToPdfPage() {
             formData.append("file", sourceFile);
             formData.append("priorityProcessing", options?.priority ? "1" : "0");
 
-            const res = await fetch("/api/convert/word-to-pdf", {
+            const res = await fetch(buildApiUrl("/api/convert/word-to-pdf"), {
                 method: "POST",
                 body: formData,
+                credentials: "include",
             });
 
             if (!res.ok) {
