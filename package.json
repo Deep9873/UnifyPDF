@@ -8,8 +8,8 @@
     "postinstall": "npm run prisma:generate",
     "build": "npm run prisma:generate && next build",
     "start": "next start",
-    "worker:start": "node --import tsx worker/server.ts",
-    "worker:dev": "node --watch --import tsx worker/server.ts",
+    "worker:start": "node --import tsx worker/start.ts",
+    "worker:dev": "node --watch --import tsx worker/start.ts",
     "lint": "eslint"
   },
   "dependencies": {
