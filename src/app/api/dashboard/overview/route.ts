@@ -3,6 +3,23 @@ import { prisma } from "@/lib/prisma";
 import { getUserFromSession } from "@/lib/auth/session";
 import { computeDaysLeft } from "@/lib/subscription/pro-expiry";
 
+type ToolCountRow = {
+  toolUsed: string;
+  _count: {
+    _all: number;
+  };
+};
+
+type UsageByDayRow = {
+  day: string;
+  count: bigint;
+};
+
+type UsageByToolRow = {
+  tool: string;
+  count: bigint;
+};
+
 function startOfToday(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -101,15 +118,15 @@ export async function GET(req: NextRequest) {
         toolsUsedCount: toolCounts.length,
       },
       recentFiles,
-      topTools: toolCounts.map((row) => ({
+      topTools: toolCounts.map((row: ToolCountRow) => ({
         tool: row.toolUsed,
         count: row._count._all,
       })),
-      usageByDay: usageByDay.map((row) => ({
+      usageByDay: usageByDay.map((row: UsageByDayRow) => ({
         day: row.day,
         count: Number(row.count),
       })),
-      usageByTool: usageByTool.map((row) => ({
+      usageByTool: usageByTool.map((row: UsageByToolRow) => ({
         tool: row.tool,
         count: Number(row.count),
       })),
