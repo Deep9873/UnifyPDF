@@ -15,6 +15,9 @@ type RouteModule = {
 type RouteLoader = () => Promise<{ default?: RouteModule } & RouteModule>;
 
 const PORT = Number(process.env.PORT || process.env.WORKER_PORT || 3000);
+const REQUEST_TIMEOUT_MS = Number(process.env.WORKER_REQUEST_TIMEOUT_MS || 15 * 60 * 1000);
+const KEEP_ALIVE_TIMEOUT_MS = Number(process.env.WORKER_KEEP_ALIVE_TIMEOUT_MS || 65 * 1000);
+const HEADERS_TIMEOUT_MS = Math.max(REQUEST_TIMEOUT_MS + 5000, 70 * 1000);
 
 const routeLoaders: Record<string, RouteLoader> = {
   "/api/process": () => import("../src/app/api/process/route.ts"),
@@ -199,6 +202,17 @@ const server = http.createServer(async (req, res) => {
     const response = jsonResponse({ error: "Internal worker error." }, 500);
     applyCorsHeaders(response, normalizeOrigin(req.headers.origin));
     await sendResponse(res, response);
+  }
+});
+
+server.requestTimeout = REQUEST_TIMEOUT_MS;
+server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
+server.headersTimeout = HEADERS_TIMEOUT_MS;
+
+server.on("clientError", (error, socket) => {
+  console.error("Worker client error:", error);
+  if (socket.writable) {
+    socket.end("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n");
   }
 });
 

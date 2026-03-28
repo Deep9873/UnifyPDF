@@ -2,6 +2,14 @@ import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
 
+process.on("uncaughtException", (error) => {
+  console.error("Worker uncaught exception:", error);
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("Worker unhandled rejection:", reason);
+});
+
 void import("../src/lib/conversion/libreoffice.ts")
   .then(({ warmLibreOfficeProfiles }) => warmLibreOfficeProfiles())
   .catch((error) => {
