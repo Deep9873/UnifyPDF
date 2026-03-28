@@ -1,5 +1,7 @@
 # UnifyPDF Deployment on Oracle Free Tier (Ubuntu VM)
 
+For the newer lightweight Oracle worker mode that avoids `npm run build` on Oracle, see `docs/ORACLE_WORKER_DEPLOY.md`.
+
 This guide covers:
 - secure GitHub upload
 - what files must never be uploaded

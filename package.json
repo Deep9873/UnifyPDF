@@ -8,6 +8,8 @@
     "postinstall": "npm run prisma:generate",
     "build": "npm run prisma:generate && next build",
     "start": "next start",
+    "worker:start": "node --import tsx worker/server.ts",
+    "worker:dev": "node --watch --import tsx worker/server.ts",
     "lint": "eslint"
   },
   "dependencies": {
@@ -52,6 +54,7 @@
     "sharp": "^0.34.5",
     "tailwind-merge": "^3.5.0",
     "tesseract.js": "^7.0.0",
+    "tsx": "^4.21.0",
     "uuid": "^13.0.0",
     "xlsx": "^0.18.5",
     "zustand": "^5.0.11"
