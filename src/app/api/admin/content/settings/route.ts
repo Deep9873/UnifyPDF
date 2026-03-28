@@ -15,14 +15,14 @@ export async function GET(req: NextRequest) {
       prisma.announcement.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
     ]);
     const pageSeo = siteContent
-      .filter((item) => item.key.startsWith("seo:/"))
-      .map((item) => {
+      .filter((item: { key: string }) => item.key.startsWith("seo:/"))
+      .map((item: { key: string; value: unknown; updatedAt: Date }) => {
         const value = item.value as Record<string, unknown>;
         const keywordsRaw = value?.keywords;
         const keywords = Array.isArray(keywordsRaw)
-          ? keywordsRaw.map((k) => String(k || "").trim()).filter(Boolean)
+          ? keywordsRaw.map((k: unknown) => String(k || "").trim()).filter(Boolean)
           : typeof keywordsRaw === "string"
-          ? keywordsRaw.split(",").map((k) => k.trim()).filter(Boolean)
+          ? keywordsRaw.split(",").map((k: string) => k.trim()).filter(Boolean)
           : [];
 
         return {
