@@ -64,6 +64,18 @@ function applyCorsHeaders(response: Response, origin: string | null) {
     "Access-Control-Allow-Headers",
     "Content-Type, Authorization, X-Requested-With, x-priority-processing"
   );
+  response.headers.set(
+    "Access-Control-Expose-Headers",
+    [
+      "Content-Disposition",
+      "Content-Type",
+      "Content-Length",
+      "X-Compression-Reached",
+      "X-Compression-Target",
+      "X-Compression-Result",
+      "X-Processing-Tier",
+    ].join(", ")
+  );
   response.headers.set("Vary", "Origin");
 }
 
@@ -193,4 +205,3 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`UnifyPDF worker listening on port ${PORT}`);
 });
-
