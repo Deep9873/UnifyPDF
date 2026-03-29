@@ -19,6 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 import { usePathname, useRouter } from "next/navigation";
 import { useFileStore, useUserStore } from "@/lib/store";
+import { normalizeClientError } from "@/lib/client/api-error";
 
 type ProcessRequestOptions = {
     priority?: boolean;
@@ -266,7 +267,7 @@ export function ProcessButton({
                 setErrorMessage("Conversion failed. Please try a different file or settings.");
                 setStatus("error");
             }
-        } catch {
+        } catch (error) {
             clearInterval(interval);
             await logUsage({
                 inputName: activeFile?.name || "document.pdf",
@@ -275,7 +276,9 @@ export function ProcessButton({
                 processingMs: Date.now() - startedAt,
                 success: false,
             });
-            setErrorMessage("Processing failed due to a temporary error.");
+            setErrorMessage(
+                normalizeClientError(error, "Processing failed due to a temporary error.")
+            );
             setStatus("error");
         }
     };
@@ -439,7 +442,7 @@ export function ProcessButton({
     };
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 pb-24 sm:pb-0">
             {showPremiumFeatureHints && (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button
@@ -643,6 +646,53 @@ export function ProcessButton({
                     {errorMessage}
                 </div>
             )}
+
+            <div className="sm:hidden fixed inset-x-4 bottom-4 z-40">
+                {status === "idle" && (
+                    <button
+                        onClick={handleProcess}
+                        disabled={disabled}
+                        className={cn(
+                            "w-full flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold shadow-xl",
+                            disabled
+                                ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                : "bg-gradient-to-r from-brand-primary to-brand-secondary text-white"
+                        )}
+                    >
+                        {isBulkRequest ? `Process All Files (${files.length})` : label}
+                    </button>
+                )}
+
+                {status === "processing" && (
+                    <button
+                        disabled
+                        className="w-full flex items-center justify-center gap-2 rounded-2xl bg-brand-primary/85 px-4 py-3 text-sm font-semibold text-white shadow-xl"
+                    >
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        {processingLabel}
+                    </button>
+                )}
+
+                {status === "done" && (
+                    <button
+                        onClick={handleDownload}
+                        className="w-full flex items-center justify-center gap-2 rounded-2xl bg-accent-500 px-4 py-3 text-sm font-semibold text-white shadow-xl"
+                    >
+                        <Download className="h-5 w-5" />
+                        Download
+                    </button>
+                )}
+
+                {status === "error" && (
+                    <button
+                        onClick={handleReset}
+                        className="w-full flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-600 shadow-xl"
+                    >
+                        <RotateCw className="h-5 w-5" />
+                        Try Again
+                    </button>
+                )}
+            </div>
 
             <AnimatePresence>
                 {gateModal && (

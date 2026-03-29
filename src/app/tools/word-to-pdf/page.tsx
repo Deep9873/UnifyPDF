@@ -7,64 +7,6 @@ import { ProcessButton } from "@/components/tools/process-button";
 import { buildApiUrl } from "@/lib/client/api-base";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-
-function sanitizeWinAnsiText(input: string): string {
-    return input
-        .replace(/\r/g, "")
-        .replace(/[^\u0009\u000A\u000D\u0020-\u00FF]/g, " ");
-}
-
-async function buildClientTextPdf(file: File, ext: string): Promise<Blob | null> {
-    if (ext !== ".txt" && ext !== ".rtf") return null;
-
-    const text = await file.text();
-    const normalized = sanitizeWinAnsiText(text).trim();
-    if (!normalized) return null;
-
-    const pdf = await PDFDocument.create();
-    const font = await pdf.embedFont(StandardFonts.Helvetica);
-    const fontSize = 11;
-    const margin = 50;
-    const lineHeight = fontSize * 1.45;
-    const maxChars = 110;
-    let page = pdf.addPage();
-    let { height } = page.getSize();
-    let y = height - margin;
-
-    for (const rawLine of normalized.split("\n")) {
-        const line = rawLine.trimEnd();
-        if (!line) {
-            y -= lineHeight;
-            if (y < margin) {
-                page = pdf.addPage();
-                height = page.getSize().height;
-                y = height - margin;
-            }
-            continue;
-        }
-
-        for (let i = 0; i < line.length; i += maxChars) {
-            const chunk = line.slice(i, i + maxChars);
-            if (y < margin) {
-                page = pdf.addPage();
-                height = page.getSize().height;
-                y = height - margin;
-            }
-            page.drawText(chunk, {
-                x: margin,
-                y,
-                size: fontSize,
-                font,
-                color: rgb(0.1, 0.1, 0.1),
-            });
-            y -= lineHeight;
-        }
-    }
-
-    const bytes = await pdf.save();
-    return new Blob([bytes] as BlobPart[], { type: "application/pdf" });
-}
 
 export default function WordToPdfPage() {
     const { files, activeIndex } = useFileStore();
@@ -76,12 +18,6 @@ export default function WordToPdfPage() {
         const sourceFile = options?.fileOverride?.file || files[activeIndex]?.file;
         if (!sourceFile) return null;
         try {
-            const ext = sourceFile.name.slice(sourceFile.name.lastIndexOf(".")).toLowerCase();
-            const clientBlob = await buildClientTextPdf(sourceFile, ext);
-            if (clientBlob) {
-                return clientBlob;
-            }
-
             const formData = new FormData();
             formData.append("file", sourceFile);
             formData.append("priorityProcessing", options?.priority ? "1" : "0");
@@ -109,14 +45,14 @@ export default function WordToPdfPage() {
             return await res.blob();
         } catch (error) {
             console.error("Word to PDF failed:", error);
-            return null;
+            throw error instanceof Error ? error : new Error("Word to PDF conversion failed.");
         }
     };
 
     return (
         <ToolLayout
             title="Word to PDF"
-            description="Convert DOCX and TXT files to high-quality PDF documents accurately."
+            description="Convert DOC, DOCX, TXT, RTF, and ODT files to high-quality PDF documents with server-side rendering."
             icon={FileText}
             color="text-indigo-500"
             bgColor="bg-indigo-50"
@@ -134,7 +70,7 @@ export default function WordToPdfPage() {
                         multiple={true}
                         maxFiles={20}
                         label="Drop Word/Text file here"
-                        description="Supports .doc, .docx, .txt, .rtf, .odt - text and RTF files convert instantly in browser"
+                        description="Supports .doc, .docx, .txt, .rtf, and .odt with server-side conversion"
                     />
 
                     {files.length > 0 && (

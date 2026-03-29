@@ -6,6 +6,7 @@ import { ToolLayout } from "@/components/tools/tool-layout";
 import { ProcessButton } from "@/components/tools/process-button";
 import { buildApiUrl } from "@/lib/client/api-base";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
+import { normalizeClientError } from "@/lib/client/api-error";
 
 type Source = "youtube" | "instagram";
 type Quality = "source" | "1080" | "720" | "480" | "360" | "240";
@@ -111,7 +112,7 @@ export function MediaDownloaderTool({
       return namedBlob;
     } catch (error) {
       console.error("Media downloader failed:", error);
-      return null;
+      throw new Error(normalizeClientError(error, "Download failed."));
     }
   };
 

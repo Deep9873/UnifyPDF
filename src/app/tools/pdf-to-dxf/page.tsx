@@ -6,6 +6,7 @@ import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { getApiErrorMessage, normalizeClientError } from "@/lib/client/api-error";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { useFileStore } from "@/lib/store";
@@ -68,15 +69,15 @@ export default function PdfToDxfPage() {
             });
 
             if (!response.ok) {
-                const maybeJson = (await response.json().catch(() => null)) as { error?: string } | null;
-                console.error("PDF to DXF failed:", maybeJson?.error || response.statusText);
-                return null;
+                const message = await getApiErrorMessage(response, "PDF to DXF conversion failed.");
+                console.error("PDF to DXF failed:", message);
+                throw new Error(message);
             }
 
             return await response.blob();
         } catch (error) {
             console.error("PDF to DXF failed:", error);
-            return null;
+            throw new Error(normalizeClientError(error, "PDF to DXF conversion failed."));
         }
     };
 

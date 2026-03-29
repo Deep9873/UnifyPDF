@@ -7,6 +7,7 @@ import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { getApiErrorMessage, normalizeClientError } from "@/lib/client/api-error";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
 
@@ -66,15 +67,15 @@ export default function PdfToHpglPage() {
       });
 
       if (!response.ok) {
-        const maybeJson = (await response.json().catch(() => null)) as { error?: string } | null;
-        console.error("PDF to HPGL failed:", maybeJson?.error || response.statusText);
-        return null;
+        const message = await getApiErrorMessage(response, "PDF to HPGL conversion failed.");
+        console.error("PDF to HPGL failed:", message);
+        throw new Error(message);
       }
 
       return await response.blob();
     } catch (error) {
       console.error("PDF to HPGL failed:", error);
-      return null;
+      throw new Error(normalizeClientError(error, "PDF to HPGL conversion failed."));
     }
   };
 

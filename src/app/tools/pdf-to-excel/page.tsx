@@ -7,6 +7,7 @@ import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { getApiErrorMessage, normalizeClientError } from "@/lib/client/api-error";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
 
@@ -36,14 +37,14 @@ export default function PdfToExcelPage() {
       });
 
       if (!response.ok) {
-        const maybeJson = (await response.json().catch(() => null)) as { error?: string } | null;
-        console.error("PDF to Excel failed:", maybeJson?.error || response.statusText);
-        return null;
+        const message = await getApiErrorMessage(response, "PDF to Excel conversion failed.");
+        console.error("PDF to Excel failed:", message);
+        throw new Error(message);
       }
       return await response.blob();
     } catch (error) {
       console.error("PDF to Excel failed:", error);
-      return null;
+      throw new Error(normalizeClientError(error, "PDF to Excel conversion failed."));
     }
   };
 

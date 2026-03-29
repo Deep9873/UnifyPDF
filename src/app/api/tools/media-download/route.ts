@@ -233,8 +233,19 @@ function resolveFfmpegLocation(): string | null {
     const bin = path.join(candidate, "ffmpeg");
     if (existsSync(bin)) return bin;
   }
-
-  return "ffmpeg";
+  try {
+    const which = spawnSync("which", ["ffmpeg"], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    const match = which.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line && existsSync(line));
+    return match || null;
+  } catch {
+    return null;
+  }
 }
 
 async function runCommandWithCandidates(
@@ -377,6 +388,52 @@ function readMetaContent(html: string, property: string): string | null {
   return null;
 }
 
+function extractJsonObjectAfterKey(html: string, key: string): string | null {
+  const keyIndex = html.indexOf(`"${key}":`);
+  if (keyIndex < 0) return null;
+
+  const start = html.indexOf("{", keyIndex);
+  if (start < 0) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let index = start; index < html.length; index += 1) {
+    const char = html[index];
+
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+
+    if (char === "{") {
+      depth += 1;
+      continue;
+    }
+
+    if (char === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return html.slice(start, index + 1);
+      }
+    }
+  }
+
+  return null;
+}
+
 function httpGetBuffer(url: string, referer: string, redirects = 0): Promise<{ buffer: Buffer; contentType: string }> {
   return new Promise((resolve, reject) => {
     https
@@ -437,9 +494,64 @@ function getExtensionFromContentType(contentType: string): string {
   return "";
 }
 
-async function tryInstagramHtmlFallback(parsedUrl: URL) {
+async function fetchInstagramHtml(parsedUrl: URL): Promise<string> {
   const { buffer } = await httpGetBuffer(parsedUrl.toString(), "https://www.instagram.com/");
-  const html = buffer.toString("utf8");
+  return buffer.toString("utf8");
+}
+
+async function tryInstagramHtmlSidecarFallback(
+  parsedUrl: URL,
+  safeBase: string
+): Promise<InstagramRemoteMediaItem[]> {
+  const html = await fetchInstagramHtml(parsedUrl);
+  const rawObject = extractJsonObjectAfterKey(html, "edge_sidecar_to_children");
+  if (!rawObject) {
+    throw new Error("INSTAGRAM_HTML_SIDECAR_NOT_FOUND");
+  }
+
+  type SidecarNode = {
+    node?: {
+      is_video?: boolean;
+      video_url?: string;
+      display_url?: string;
+    };
+  };
+
+  const parsed = JSON.parse(rawObject) as { edges?: SidecarNode[] };
+  const edges = parsed.edges || [];
+  if (edges.length <= 1) {
+    throw new Error("INSTAGRAM_HTML_SIDECAR_EMPTY");
+  }
+
+  const items: InstagramRemoteMediaItem[] = [];
+  for (const [index, edge] of edges.entries()) {
+    const node = edge.node;
+    const mediaUrl = node?.is_video ? node.video_url : node?.display_url;
+    if (!mediaUrl) continue;
+
+    const remote = await downloadRemoteFile(mediaUrl, parsedUrl.toString());
+    const ext =
+      path.extname(new URL(mediaUrl).pathname).toLowerCase() ||
+      getExtensionFromContentType(remote.contentType) ||
+      (node?.is_video ? ".mp4" : ".jpg");
+
+    items.push({
+      name: `${safeBase}-${String(index + 1).padStart(2, "0")}${ext}`,
+      buffer: remote.buffer,
+      ext,
+      contentType: remote.contentType,
+    });
+  }
+
+  if (items.length <= 1) {
+    throw new Error("INSTAGRAM_HTML_SIDECAR_EMPTY");
+  }
+
+  return items;
+}
+
+async function tryInstagramHtmlFallback(parsedUrl: URL) {
+  const html = await fetchInstagramHtml(parsedUrl);
   const ogVideo = readMetaContent(html, "og:video");
   const ogImage = readMetaContent(html, "og:image");
 
@@ -639,6 +751,7 @@ export async function POST(req: NextRequest) {
   });
 
   let tempRoot = "";
+  let instagramInstaloaderError: string | null = null;
   try {
     const formData = await req.formData();
     const urlRaw = String(formData.get("url") || "").trim();
@@ -735,12 +848,22 @@ export async function POST(req: NextRequest) {
 
     let instagramPostFallback: InstagramFallbackResult | null = null;
     let instagramInstaloaderItems: InstagramRemoteMediaItem[] | null = null;
-
+    let instagramHtmlSidecarItems: InstagramRemoteMediaItem[] | null = null;
     if (source === "instagram") {
       try {
         instagramInstaloaderItems = await tryInstagramInstaloaderFallback(parsedUrl, safeBase);
-      } catch {
+      } catch (error) {
+        instagramInstaloaderError =
+          error instanceof Error ? error.message : "INSTAGRAM_INSTALOADER_UNAVAILABLE";
         // Fall back to yt-dlp or public scraping below.
+      }
+
+      if (isInstagramPostDownload && !instagramInstaloaderItems?.length) {
+        try {
+          instagramHtmlSidecarItems = await tryInstagramHtmlSidecarFallback(parsedUrl, safeBase);
+        } catch {
+          // Fall back to yt-dlp/public single-file scraping below.
+        }
       }
     }
 
@@ -755,7 +878,11 @@ export async function POST(req: NextRequest) {
         if (source === "instagram" && !instagramInstaloaderItems?.length) {
           instagramInstaloaderItems = await tryInstagramInstaloaderFallback(parsedUrl, safeBase);
         }
-      } catch {
+      } catch (instaloaderRetryError) {
+        instagramInstaloaderError =
+          instaloaderRetryError instanceof Error
+            ? instaloaderRetryError.message
+            : instagramInstaloaderError;
         try {
           if (source === "instagram") {
             instagramPostFallback = await tryInstagramPublicFallback(parsedUrl);
@@ -780,6 +907,10 @@ export async function POST(req: NextRequest) {
           "X-Processing-Tier": queueTier,
         },
       });
+    }
+
+    if (isInstagramPostDownload && instagramHtmlSidecarItems?.length) {
+      return buildZipResponseFromItems(instagramHtmlSidecarItems, buildZipName(parsedUrl), queueTier);
     }
 
     if (isInstagramPostDownload && instagramPostFallback) {
@@ -907,6 +1038,25 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (source === "instagram" && !isInstagramPostDownload) {
+      try {
+        const fallback = instagramPostFallback || (await tryInstagramPublicFallback(parsedUrl));
+        if (!fallback.contentType.startsWith("image/")) {
+          return new NextResponse(new Uint8Array(fallback.buffer), {
+            status: 200,
+            headers: {
+              "Content-Type": fallback.contentType,
+              "Content-Disposition": `attachment; filename="${safeBase}${fallback.ext}"`,
+              "Cache-Control": "no-store",
+              "X-Processing-Tier": queueTier,
+            },
+          });
+        }
+      } catch {
+        // Fall through to yt-dlp output detection below.
+      }
+    }
+
     if (
       source === "instagram" &&
       instagramPostFallback &&
@@ -973,9 +1123,24 @@ export async function POST(req: NextRequest) {
         { status: 500 }
       );
     }
+    if (
+      message.includes("No module named instaloader") ||
+      instagramInstaloaderError?.includes("No module named instaloader")
+    ) {
+      return NextResponse.json(
+        { error: "Instagram support needs instaloader on the server. Install it and retry this URL." },
+        { status: 500 }
+      );
+    }
+    if (message.includes("Requested format is not available")) {
+      return NextResponse.json(
+        { error: "Requested quality is unavailable for this URL. Try Best Available or MP4." },
+        { status: 422 }
+      );
+    }
     if (message === "OUTPUT_NOT_FOUND") {
       return NextResponse.json(
-        { error: "Unable to generate downloadable output for this URL." },
+        { error: "Unable to generate downloadable output for this URL. Try Best Available or MP4, or verify the post is public." },
         { status: 422 }
       );
     }

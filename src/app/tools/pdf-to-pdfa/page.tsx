@@ -7,6 +7,7 @@ import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { getApiErrorMessage, normalizeClientError } from "@/lib/client/api-error";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
 
@@ -35,15 +36,15 @@ export default function PdfToPdfaPage() {
         credentials: "include",
       });
       if (!response.ok) {
-        const maybeJson = (await response.json().catch(() => null)) as { error?: string } | null;
-        console.error("PDF to PDF/A failed:", maybeJson?.error || response.statusText);
-        return null;
+        const message = await getApiErrorMessage(response, "PDF to PDF/A conversion failed.");
+        console.error("PDF to PDF/A failed:", message);
+        throw new Error(message);
       }
 
       return await response.blob();
     } catch (error) {
       console.error("PDF to PDF/A failed:", error);
-      return null;
+      throw new Error(normalizeClientError(error, "PDF to PDF/A conversion failed."));
     }
   };
 

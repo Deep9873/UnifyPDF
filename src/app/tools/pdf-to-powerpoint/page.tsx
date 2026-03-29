@@ -7,6 +7,7 @@ import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { getApiErrorMessage, normalizeClientError } from "@/lib/client/api-error";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
 
@@ -36,14 +37,17 @@ export default function PdfToPowerPointPage() {
       });
 
       if (!response.ok) {
-        const maybeJson = (await response.json().catch(() => null)) as { error?: string } | null;
-        console.error("PDF to PowerPoint failed:", maybeJson?.error || response.statusText);
-        return null;
+        const message = await getApiErrorMessage(
+          response,
+          "PDF to PowerPoint conversion failed."
+        );
+        console.error("PDF to PowerPoint failed:", message);
+        throw new Error(message);
       }
       return await response.blob();
     } catch (error) {
       console.error("PDF to PowerPoint failed:", error);
-      return null;
+      throw new Error(normalizeClientError(error, "PDF to PowerPoint conversion failed."));
     }
   };
 

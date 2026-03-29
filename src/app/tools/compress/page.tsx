@@ -7,6 +7,7 @@ import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { getApiErrorMessage, normalizeClientError } from "@/lib/client/api-error";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
 import { cn, formatFileSize } from "@/lib/utils";
@@ -60,16 +61,7 @@ export default function CompressPDFPage() {
             });
 
             if (!res.ok) {
-                const raw = await res.text().catch(() => "");
-                let errorMessage = "Server-side compression failed";
-                if (raw) {
-                    try {
-                        const parsed = JSON.parse(raw) as { error?: string };
-                        errorMessage = parsed?.error || errorMessage;
-                    } catch {
-                        errorMessage = raw.slice(0, 200);
-                    }
-                }
+                const errorMessage = await getApiErrorMessage(res, "Server-side compression failed");
                 throw new Error(errorMessage);
             }
 
@@ -91,8 +83,9 @@ export default function CompressPDFPage() {
             return resultBlob;
         } catch (error) {
             console.error("Compression failed:", error);
-            setTargetMessage("Compression failed. Please try another file.");
-            return null;
+            const errorMessage = normalizeClientError(error, "Compression failed. Please try another file.");
+            setTargetMessage(errorMessage);
+            throw new Error(errorMessage);
         }
     };
 

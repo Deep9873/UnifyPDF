@@ -6,6 +6,7 @@ import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { getApiErrorMessage, normalizeClientError } from "@/lib/client/api-error";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
 
@@ -30,16 +31,18 @@ export default function PdfToWordPage() {
             });
 
             if (!response.ok) {
-                const maybeJson = (await response.json().catch(() => null)) as { error?: string } | null;
-                const message = maybeJson?.error || "Conversion failed. Please try again.";
+                const message = await getApiErrorMessage(
+                    response,
+                    "Conversion failed. Please try again."
+                );
                 console.error("PDF to Word failed:", message);
-                return null;
+                throw new Error(message);
             }
 
             return await response.blob();
         } catch (error) {
             console.error("PDF to Word failed:", error);
-            return null;
+            throw new Error(normalizeClientError(error, "PDF to Word conversion failed."));
         }
     };
 

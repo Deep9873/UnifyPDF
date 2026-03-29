@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { getUserFromSession } from "@/lib/auth/session";
 import { runWithProcessingQueue } from "@/lib/security/processing-queue";
 import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/upload-limits";
@@ -25,71 +24,6 @@ const SUPPORTED_EXTENSIONS = new Set([".docx", ".doc", ".txt", ".rtf", ".odt"]);
 function sanitizeBaseName(filename: string): string {
   const base = path.parse(filename).name || "document";
   return base.replace(/[^\w.\- ]+/g, "_").trim() || "document";
-}
-
-function sanitizeWinAnsiText(input: string): string {
-  return input
-    .replace(/\r/g, "")
-    .replace(/[^\u0009\u000A\u000D\u0020-\u00FF]/g, " ");
-}
-
-async function fallbackTextPdf(file: File, ext: string): Promise<Buffer | null> {
-  let text = "";
-  if (ext === ".txt" || ext === ".rtf") {
-    text = await file.text();
-  } else if (ext === ".docx") {
-    const mammoth = await import("mammoth");
-    const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
-    text = result.value || "";
-  } else {
-    return null;
-  }
-
-  const normalized = sanitizeWinAnsiText(text).trim();
-  if (!normalized) return null;
-
-  const pdf = await PDFDocument.create();
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const fontSize = 11;
-  const margin = 50;
-  const lineHeight = fontSize * 1.45;
-  const maxChars = 110;
-  let page = pdf.addPage();
-  let { height } = page.getSize();
-  let y = height - margin;
-
-  for (const rawLine of normalized.split("\n")) {
-    const line = rawLine.trimEnd();
-    if (!line) {
-      y -= lineHeight;
-      if (y < margin) {
-        page = pdf.addPage();
-        height = page.getSize().height;
-        y = height - margin;
-      }
-      continue;
-    }
-
-    for (let i = 0; i < line.length; i += maxChars) {
-      const chunk = line.slice(i, i + maxChars);
-      if (y < margin) {
-        page = pdf.addPage();
-        height = page.getSize().height;
-        y = height - margin;
-      }
-      page.drawText(chunk, {
-        x: margin,
-        y,
-        size: fontSize,
-        font,
-        color: rgb(0.1, 0.1, 0.1),
-      });
-      y -= lineHeight;
-    }
-  }
-
-  const bytes = await pdf.save();
-  return Buffer.from(bytes);
 }
 
 export async function POST(req: NextRequest) {
@@ -158,39 +92,18 @@ export async function POST(req: NextRequest) {
 
     await fs.writeFile(inputPath, inputBuffer);
 
-    let pdfBuffer: Buffer | null = null;
-    try {
-      await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
-        await convertWithLibreOffice({
-          inputPath,
-          outputDir: tempRoot,
-          expectedOutputPath: outputPath,
-          attempts: [{ convertTo: "pdf:writer_pdf_Export" }, { convertTo: "pdf" }],
-          timeoutMs: CONVERT_TIMEOUT_MS,
-          retriesPerCandidate: 2,
-        });
+    await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
+      await convertWithLibreOffice({
+        inputPath,
+        outputDir: tempRoot,
+        expectedOutputPath: outputPath,
+        attempts: [{ convertTo: "pdf:writer_pdf_Export" }, { convertTo: "pdf" }],
+        timeoutMs: CONVERT_TIMEOUT_MS,
+        retriesPerCandidate: 2,
       });
+    });
 
-      if (await fs.stat(outputPath).catch(() => null)) {
-        pdfBuffer = await fs.readFile(outputPath);
-      } else {
-        throw new Error("NO_OUTPUT_FILE");
-      }
-    } catch (conversionError) {
-      const conversionMessage =
-        conversionError instanceof Error ? conversionError.message : "CONVERSION_FAILED";
-      if (conversionMessage === "QUEUE_FULL" || conversionMessage === "QUEUE_TIMEOUT") {
-        throw conversionError;
-      }
-
-      const fallback = await fallbackTextPdf(file, ext).catch(() => null);
-      if (fallback) {
-        pdfBuffer = fallback;
-      } else {
-        throw conversionError;
-      }
-    }
-
+    const pdfBuffer = await fs.readFile(outputPath).catch(() => null);
     if (!pdfBuffer) {
       throw new Error("NO_OUTPUT_FILE");
     }

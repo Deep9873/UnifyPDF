@@ -1,14 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { FileSpreadsheet } from "lucide-react";
 import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
-import { PDFPreview } from "@/components/tools/pdf-preview";
+import { buildApiUrl } from "@/lib/client/api-base";
+import { getApiErrorMessage, normalizeClientError } from "@/lib/client/api-error";
+import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { cn } from "@/lib/utils";
 
 export default function ExcelToPdfPage() {
     const { files, activeIndex } = useFileStore();
@@ -20,77 +19,26 @@ export default function ExcelToPdfPage() {
         const sourceFile = options?.fileOverride?.file || files[activeIndex]?.file;
         if (!sourceFile) return null;
         try {
-            const XLSX: any = await import("xlsx");
-            const arrayBuffer = await sourceFile.arrayBuffer();
-            const workbook = XLSX.read(arrayBuffer);
+            const formData = new FormData();
+            formData.append("file", sourceFile);
+            formData.append("priorityProcessing", options?.priority ? "1" : "0");
 
-            const firstSheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[firstSheetName];
-            const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as any[][];
-
-            const pdf = await PDFDocument.create();
-            const font = await pdf.embedFont(StandardFonts.Helvetica);
-            const boldFont = await pdf.embedFont(StandardFonts.HelveticaBold);
-
-            // Dynamically calculate column widths based on longest content
-            const colCount = jsonData[0]?.length || 0;
-            const colWidths = new Array(colCount).fill(50); // Min width 50
-
-            jsonData.forEach(row => {
-                row.forEach((cell, i) => {
-                    const length = String(cell || "").length * 6; // Rough char width
-                    if (length > colWidths[i]) colWidths[i] = Math.min(length, 200); // Max width 200
-                });
+            const response = await fetchWithRetry(buildApiUrl("/api/convert/excel-to-pdf"), {
+                method: "POST",
+                body: formData,
+                credentials: "include",
             });
 
-            const totalWidthRequired = colWidths.reduce((a, b) => a + b, 0) + 100;
-            const pageWidth = Math.max(841.89, totalWidthRequired); // A4 Landscape or larger if needed
-            let page = pdf.addPage([pageWidth, 595.28]);
-            const { height } = page.getSize();
-
-            let y = height - 50;
-            const x = 50;
-
-            // Draw Header
-            if (jsonData[0]) {
-                let currentX = x;
-                jsonData[0].forEach((cell, i) => {
-                    page.drawText(String(cell || ""), {
-                        x: currentX,
-                        y,
-                        size: 10,
-                        font: boldFont,
-                    });
-                    currentX += colWidths[i];
-                });
-                y -= 25;
+            if (!response.ok) {
+                const message = await getApiErrorMessage(response, "Excel to PDF conversion failed.");
+                console.error("Excel to PDF failed:", message);
+                throw new Error(message);
             }
 
-            // Draw Rows
-            for (let i = 1; i < Math.min(jsonData.length, 100); i++) {
-                if (y < 50) {
-                    page = pdf.addPage([pageWidth, 595.28]);
-                    y = height - 50;
-                }
-                let currentX = x;
-                jsonData[i].forEach((cell, j) => {
-                    const text = String(cell || "");
-                    page.drawText(text.length > 30 ? text.substring(0, 27) + "..." : text, {
-                        x: currentX,
-                        y,
-                        size: 9,
-                        font,
-                    });
-                    currentX += colWidths[j];
-                });
-                y -= 20;
-            }
-
-            const bytes = await pdf.save();
-            return new Blob([bytes] as any, { type: "application/pdf" });
+            return await response.blob();
         } catch (error) {
             console.error("Excel to PDF failed:", error);
-            return null;
+            throw new Error(normalizeClientError(error, "Excel to PDF conversion failed."));
         }
     };
 
@@ -107,11 +55,13 @@ export default function ExcelToPdfPage() {
                     <FileUploadZone
                         accept={{
                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
-                            "application/vnd.ms-excel": [".xls"]
+                            "application/vnd.ms-excel": [".xls"],
+                            "application/vnd.oasis.opendocument.spreadsheet": [".ods"]
                         }}
                         multiple={true}
                         maxFiles={20}
                         label="Drop Excel file here"
+                        description="Server-side LibreOffice conversion for faithful spreadsheet layout"
                     />
 
                     {files.length > 0 && (
@@ -135,7 +85,7 @@ export default function ExcelToPdfPage() {
                             </div>
                             <h3 className="text-sm font-bold text-gray-900">Excel Preview Mode</h3>
                             <p className="text-xs text-gray-500 leading-relaxed">
-                                Spreadsheets will be converted into organized PDF tables. Multi-sheet workbooks will use the first active tab.
+                                Spreadsheets are rendered server-side with LibreOffice for better fidelity and layout consistency.
                             </p>
                         </div>
                     </div>
