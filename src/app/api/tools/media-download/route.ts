@@ -144,6 +144,8 @@ function getYtDlpCandidates(): CommandCandidate[] {
     candidates.push({ command: "py", prefixArgs: ["-m", "yt_dlp"] });
   } else {
     candidates.push(
+      { command: "/usr/local/bin/yt-dlp" },
+      { command: "/usr/bin/yt-dlp" },
       { command: "yt-dlp" },
       { command: "python3", prefixArgs: ["-m", "yt_dlp"] },
       { command: "python", prefixArgs: ["-m", "yt_dlp"] }
@@ -675,9 +677,8 @@ export async function POST(req: NextRequest) {
     const safeBase = sanitizeBaseName(
       parsedUrl.pathname.split("/").filter(Boolean).pop() || source
     );
-    const isInstagramPostDownload =
-      source === "instagram" &&
-      (downloadMode === "instagram_post" || parsedUrl.pathname.toLowerCase().startsWith("/p/"));
+    const instagramPath = parsedUrl.pathname.toLowerCase();
+    const isInstagramPostDownload = source === "instagram" && instagramPath.startsWith("/p/");
 
     tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-media-"));
     const outputTemplate = isInstagramPostDownload
@@ -735,20 +736,30 @@ export async function POST(req: NextRequest) {
     let instagramPostFallback: InstagramFallbackResult | null = null;
     let instagramInstaloaderItems: InstagramRemoteMediaItem[] | null = null;
 
-    try {
-      await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
-        await runCommandWithCandidates(getYtDlpCandidates(), args);
-      });
-    } catch (error) {
-      if (!isInstagramPostDownload) {
-        throw error;
-      }
-
+    if (source === "instagram") {
       try {
         instagramInstaloaderItems = await tryInstagramInstaloaderFallback(parsedUrl, safeBase);
       } catch {
+        // Fall back to yt-dlp or public scraping below.
+      }
+    }
+
+    try {
+      if (source !== "instagram" || !instagramInstaloaderItems?.length) {
+        await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
+          await runCommandWithCandidates(getYtDlpCandidates(), args);
+        });
+      }
+    } catch (error) {
+      try {
+        if (source === "instagram" && !instagramInstaloaderItems?.length) {
+          instagramInstaloaderItems = await tryInstagramInstaloaderFallback(parsedUrl, safeBase);
+        }
+      } catch {
         try {
-          instagramPostFallback = await tryInstagramPublicFallback(parsedUrl);
+          if (source === "instagram") {
+            instagramPostFallback = await tryInstagramPublicFallback(parsedUrl);
+          }
         } catch {
           throw error;
         }
@@ -878,6 +889,38 @@ export async function POST(req: NextRequest) {
       );
 
       return buildZipResponseFromItems(zipItems, buildZipName(parsedUrl), queueTier);
+    }
+
+    if (source === "instagram" && instagramInstaloaderItems?.length) {
+      const preferredItem =
+        instagramInstaloaderItems.find((item) => item.ext in VIDEO_CONTENT_TYPES) ||
+        instagramInstaloaderItems[0];
+
+      return new NextResponse(new Uint8Array(preferredItem.buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": preferredItem.contentType,
+          "Content-Disposition": `attachment; filename="${preferredItem.name}"`,
+          "Cache-Control": "no-store",
+          "X-Processing-Tier": queueTier,
+        },
+      });
+    }
+
+    if (
+      source === "instagram" &&
+      instagramPostFallback &&
+      (isInstagramPostDownload || !instagramPostFallback.contentType.startsWith("image/"))
+    ) {
+      return new NextResponse(new Uint8Array(instagramPostFallback.buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": instagramPostFallback.contentType,
+          "Content-Disposition": `attachment; filename="${safeBase}${instagramPostFallback.ext}"`,
+          "Cache-Control": "no-store",
+          "X-Processing-Tier": queueTier,
+        },
+      });
     }
 
     const outputFile = await pickOutputFile(

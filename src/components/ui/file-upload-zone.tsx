@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDropzone } from "react-dropzone";
@@ -110,7 +110,7 @@ export function FileUploadZone({
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.99 }}
                     className={cn(
-                        "relative flex flex-col items-center justify-center w-full min-h-[280px] p-8 rounded-2xl border-2 border-dashed cursor-pointer transition-all duration-300",
+                        "relative flex flex-col items-center justify-center w-full min-h-[220px] rounded-2xl border-2 border-dashed p-5 cursor-pointer transition-all duration-300 sm:min-h-[280px] sm:p-8",
                         isDragActive
                             ? "border-primary-500 bg-primary-50/50 scale-[1.02]"
                             : "border-gray-300 hover:border-primary-400 bg-white hover:bg-gray-50"
@@ -135,7 +135,7 @@ export function FileUploadZone({
                     <p className="text-lg font-semibold text-gray-700 mb-2">
                         {isDragActive ? "Drop files here" : label}
                     </p>
-                    <p className="text-sm text-gray-500">
+                    <p className="max-w-xs text-center text-sm leading-6 text-gray-500 sm:max-w-none">
                         {description}
                     </p>
 
@@ -175,7 +175,7 @@ export function FileUploadZone({
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, x: -100, scale: 0.95 }}
                         layout
-                        className="flex items-center gap-4 p-4 rounded-xl bg-white border border-gray-200 shadow-sm"
+                        className="flex flex-col items-start gap-3 rounded-xl bg-white border border-gray-200 p-4 shadow-sm sm:flex-row sm:items-center sm:gap-4"
                     >
                         <div className="w-10 h-10 rounded-lg bg-primary-50 flex items-center justify-center flex-shrink-0">
                             <FileText className="w-5 h-5 text-primary-500" />
@@ -201,7 +201,7 @@ export function FileUploadZone({
                                 </div>
                             )}
                         </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:flex-shrink-0">
                             {fileItem.status === "processing" && (
                                 <Loader2 className="w-5 h-5 text-primary-500 animate-spin" />
                             )}
@@ -227,3 +227,5 @@ export function FileUploadZone({
         </div>
     );
 }
+
+

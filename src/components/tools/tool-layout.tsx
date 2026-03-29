@@ -141,8 +141,8 @@ export function ToolLayout({
     return (
         <main className="min-h-screen bg-gray-50/50">
             <Navbar />
-            <div className="pt-24 pb-16">
-                <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="pb-14 pt-20 sm:pb-16 sm:pt-24">
+                <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
                     {/* Back link */}
                     <Link
                         href="/tools"
@@ -156,20 +156,20 @@ export function ToolLayout({
                     <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="text-center mb-10"
+                        className="mb-8 text-center sm:mb-10"
                     >
                         <div
                             className={cn(
-                                "inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4",
-                                bgColor
-                            )}
+                            "mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl sm:h-16 sm:w-16",
+                            bgColor
+                        )}
                         >
                             <Icon className={cn("w-8 h-8", color)} />
                         </div>
-                        <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3">
+                        <h1 className="mb-3 text-3xl font-bold text-gray-900 sm:text-4xl">
                             {title}
                         </h1>
-                        <p className="text-lg text-gray-600 max-w-xl mx-auto">
+                        <p className="mx-auto max-w-xl text-base text-gray-600 sm:text-lg">
                             {description}
                         </p>
                     </motion.div>
@@ -179,7 +179,7 @@ export function ToolLayout({
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 }}
-                        className="bg-white rounded-2xl border border-gray-200 shadow-soft p-6 sm:p-8"
+                        className="rounded-2xl border border-gray-200 bg-white p-4 shadow-soft sm:p-8"
                     >
                         {/* File Selector if multiple files exist */}
                         {files.length > 1 && (
@@ -249,7 +249,7 @@ export function ToolLayout({
                         {isEnabled ? <div key={activeFileResetKey}>{children}</div> : null}
 
                         {isEnabled && (
-                            <section className="mt-10 rounded-2xl border border-slate-200 bg-slate-50 p-6">
+                            <section className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:mt-10 sm:p-6">
                                 <h2 className="text-xl font-bold text-slate-900">{title}: How It Works</h2>
                                 <p className="mt-3 text-sm leading-6 text-slate-700">
                                     {guide.overview}
@@ -280,7 +280,7 @@ export function ToolLayout({
                         )}
 
                         {isEnabled && (
-                            <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
+                            <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
                                 <h2 className="text-xl font-bold text-slate-900">
                                     {title}: Popular Search Terms and Complete Guide
                                 </h2>

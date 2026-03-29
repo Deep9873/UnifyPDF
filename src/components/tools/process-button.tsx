@@ -50,6 +50,8 @@ interface ProcessButtonProps {
     showPremiumFeatureHints?: boolean;
 }
 
+const CLIENT_PROCESS_TIMEOUT_MS = 10 * 60 * 1000;
+
 export function ProcessButton({
     onProcess,
     label = "Process",
@@ -238,7 +240,7 @@ export function ProcessButton({
                         }
                         : undefined,
                 }),
-                240000,
+                CLIENT_PROCESS_TIMEOUT_MS,
                 "Processing timed out for this file."
             );
             clearInterval(interval);
@@ -346,7 +348,7 @@ export function ProcessButton({
                             size: fileItem.size,
                         },
                     }),
-                    240000,
+                    CLIENT_PROCESS_TIMEOUT_MS,
                     `Timed out while processing ${fileItem.name}`
                 );
                 const succeeded = Boolean(blob);
@@ -558,13 +560,13 @@ export function ProcessButton({
                 </div>
             )}
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 {status === "idle" && (
                     <button
                         onClick={handleProcess}
                         disabled={disabled}
                         className={cn(
-                            "flex-1 flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold transition-all",
+                            "w-full sm:flex-1 flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold transition-all",
                             disabled
                                 ? "bg-gray-200 text-gray-400 cursor-not-allowed"
                                 : "bg-gradient-to-r from-brand-primary to-brand-secondary text-white hover:shadow-xl hover:shadow-brand-primary/25 hover:-translate-y-0.5"
@@ -577,7 +579,7 @@ export function ProcessButton({
                 {status === "processing" && (
                     <button
                         disabled
-                        className="flex-1 flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold bg-brand-primary/80 text-white cursor-wait"
+                        className="w-full sm:flex-1 flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold bg-brand-primary/80 text-white cursor-wait"
                     >
                         <Loader2 className="w-5 h-5 animate-spin" />
                         {processingLabel}
@@ -590,14 +592,14 @@ export function ProcessButton({
                             initial={{ scale: 0.9, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             onClick={handleDownload}
-                            className="flex-1 flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold bg-accent-500 text-white hover:bg-accent-600 hover:shadow-xl transition-all hover:-translate-y-0.5"
+                            className="w-full sm:flex-1 flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold bg-accent-500 text-white hover:bg-accent-600 hover:shadow-xl transition-all hover:-translate-y-0.5"
                         >
                             <Download className="w-5 h-5" />
                             Download
                         </motion.button>
                         <button
                             onClick={handleReset}
-                            className="p-3.5 rounded-xl border border-gray-200 text-gray-500 hover:bg-gray-100 transition-colors"
+                            className="w-full sm:w-auto p-3.5 rounded-xl border border-gray-200 text-gray-500 hover:bg-gray-100 transition-colors"
                         >
                             <RotateCw className="w-5 h-5" />
                         </button>
@@ -606,13 +608,13 @@ export function ProcessButton({
 
                 {status === "error" && (
                     <>
-                        <div className="flex-1 flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold bg-red-50 text-red-500 border border-red-200">
+                        <div className="w-full sm:flex-1 flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold bg-red-50 text-red-500 border border-red-200">
                             <AlertCircle className="w-5 h-5" />
                             {errorMessage || "Processing failed. Try again."}
                         </div>
                         <button
                             onClick={handleReset}
-                            className="p-3.5 rounded-xl border border-gray-200 text-gray-500 hover:bg-gray-100 transition-colors"
+                            className="w-full sm:w-auto p-3.5 rounded-xl border border-gray-200 text-gray-500 hover:bg-gray-100 transition-colors"
                         >
                             <RotateCw className="w-5 h-5" />
                         </button>

@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { Link2, Clapperboard, Image as ImageIcon, Layers3 } from "lucide-react";
 import { ToolLayout } from "@/components/tools/tool-layout";
 import { ProcessButton } from "@/components/tools/process-button";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 
 type Source = "youtube" | "instagram";
 type Quality = "source" | "1080" | "720" | "480" | "360" | "240";
@@ -34,6 +35,21 @@ function parseFilenameFromDisposition(contentDisposition: string | null): string
   if (quoted?.[1]) return quoted[1];
   const plain = contentDisposition.match(/filename=([^;]+)/i);
   return plain?.[1]?.trim() || null;
+}
+
+function inferFilenameFromType(
+  blobType: string,
+  exportType: ExportType,
+  isInstagramPostMode: boolean
+): string {
+  if (blobType.includes("application/zip")) return "instagram-post.zip";
+  if (blobType.includes("image/jpeg")) return "instagram-post.jpg";
+  if (blobType.includes("image/png")) return "instagram-post.png";
+  if (blobType.includes("image/webp")) return "instagram-post.webp";
+  if (blobType.includes("video/webm")) return "video.webm";
+  if (blobType.includes("video/x-matroska")) return "video.mkv";
+  if (blobType.includes("video/")) return "video.mp4";
+  return isInstagramPostMode ? "instagram-post.zip" : `video.${exportType}`;
 }
 
 export function MediaDownloaderTool({
@@ -75,7 +91,7 @@ export function MediaDownloaderTool({
       form.append("downloadMode", mode);
       form.append("priorityProcessing", options?.priority ? "1" : "0");
 
-      const res = await fetch(buildApiUrl("/api/tools/media-download"), {
+      const res = await fetchWithRetry(buildApiUrl("/api/tools/media-download"), {
         method: "POST",
         body: form,
         credentials: "include",
@@ -86,15 +102,10 @@ export function MediaDownloaderTool({
         throw new Error(maybeJson?.error || "Download failed.");
       }
 
-      const filename = parseFilenameFromDisposition(res.headers.get("Content-Disposition"));
-      if (filename) {
-        setOutputName(filename);
-      } else {
-        setOutputName(isInstagramPostMode ? "instagram-post.zip" : `video.${exportType}`);
-      }
-
       const blob = await res.blob();
-      const finalName = filename || (isInstagramPostMode ? "instagram-post.zip" : `video.${exportType}`);
+      const filename = parseFilenameFromDisposition(res.headers.get("Content-Disposition"));
+      const finalName = filename || inferFilenameFromType(blob.type, exportType, isInstagramPostMode);
+      setOutputName(finalName);
       const namedBlob = blob as Blob & { name?: string };
       namedBlob.name = finalName;
       return namedBlob;
@@ -205,3 +216,5 @@ export function MediaDownloaderTool({
     </ToolLayout>
   );
 }
+
+

@@ -18,7 +18,7 @@ import {
 
 export const runtime = "nodejs";
 
-const CONVERT_TIMEOUT_MS = getEnvInt("PDF_TOOL_TIMEOUT_LIBREOFFICE_MS", 180_000, 30_000, 600_000);
+const CONVERT_TIMEOUT_MS = getEnvInt("PDF_TOOL_TIMEOUT_LIBREOFFICE_MS", 240_000, 30_000, 600_000);
 
 const SUPPORTED_EXTENSIONS = new Set([".docx", ".doc", ".txt", ".rtf", ".odt"]);
 

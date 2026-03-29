@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo } from "react";
 import { FileBadge2 } from "lucide-react";
@@ -7,6 +7,7 @@ import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
 
 export default function PdfToPdfaPage() {
@@ -28,7 +29,7 @@ export default function PdfToPdfaPage() {
       formData.append("file", sourceFile);
       formData.append("priorityProcessing", options?.priority ? "1" : "0");
 
-      const response = await fetch(buildApiUrl("/api/convert/pdf-to-pdfa"), {
+      const response = await fetchWithRetry(buildApiUrl("/api/convert/pdf-to-pdfa"), {
         method: "POST",
         body: formData,
         credentials: "include",
@@ -82,3 +83,5 @@ export default function PdfToPdfaPage() {
     </ToolLayout>
   );
 }
+
+

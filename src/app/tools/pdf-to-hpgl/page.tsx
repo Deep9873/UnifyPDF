@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { Ruler } from "lucide-react";
@@ -7,6 +7,7 @@ import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
 import { PDFPreview } from "@/components/tools/pdf-preview";
 import { buildApiUrl } from "@/lib/client/api-base";
+import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { useFileStore } from "@/lib/store";
 
 type CadUnit = "pt" | "in" | "mm" | "cm" | "m";
@@ -58,7 +59,7 @@ export default function PdfToHpglPage() {
       formData.append("scale", scale);
       formData.append("priorityProcessing", options?.priority ? "1" : "0");
 
-      const response = await fetch(buildApiUrl("/api/convert/pdf-to-hpgl"), {
+      const response = await fetchWithRetry(buildApiUrl("/api/convert/pdf-to-hpgl"), {
         method: "POST",
         body: formData,
         credentials: "include",
@@ -178,3 +179,5 @@ export default function PdfToHpglPage() {
     </ToolLayout>
   );
 }
+
+

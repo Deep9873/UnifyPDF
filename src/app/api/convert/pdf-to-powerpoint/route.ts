@@ -19,7 +19,7 @@ export const runtime = "nodejs";
 
 const LIBREOFFICE_CONVERT_TIMEOUT_MS = getEnvInt(
   "PDF_TOOL_TIMEOUT_LIBREOFFICE_MS",
-  150_000,
+  240_000,
   30_000,
   600_000
 );

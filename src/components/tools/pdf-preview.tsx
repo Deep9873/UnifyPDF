@@ -382,8 +382,8 @@ export function PDFPreview({
     }
 
     return (
-        <div ref={rootRef} className={cn("relative rounded-[28px] border border-gray-100 bg-white p-4 shadow-sm", className)}>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div ref={rootRef} className={cn("relative rounded-[28px] border border-gray-100 bg-white p-3 shadow-sm sm:p-4", className)}>
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                 <div>
                     <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
                         <Eye className="h-4 w-4 text-primary-500" />
@@ -392,8 +392,8 @@ export function PDFPreview({
                     <p className="mt-1 max-w-[320px] truncate text-xs text-gray-500">{file.name}</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-gray-50 px-2 py-1">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                    <div className="inline-flex w-full items-center justify-between gap-1 rounded-full border border-gray-200 bg-gray-50 px-2 py-1 sm:w-auto sm:justify-start">
                         <button
                             type="button"
                             onClick={() => setZoom((prev) => clamp(prev - ZOOM_STEP, MIN_ZOOM, MAX_ZOOM))}
@@ -415,7 +415,7 @@ export function PDFPreview({
                         </button>
                     </div>
 
-                    <div className="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-gray-50 px-2 py-1">
+                    <div className="inline-flex w-full items-center justify-between gap-1 rounded-full border border-gray-200 bg-gray-50 px-2 py-1 sm:w-auto sm:justify-start">
                         <button
                             type="button"
                             onClick={() => setCurrentPage((prev) => clamp(prev - 1, 1, Math.max(pageCount, 1)))}
@@ -442,7 +442,7 @@ export function PDFPreview({
                     <button
                         type="button"
                         onClick={openInNewTab}
-                        className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-600"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-600 sm:w-auto"
                     >
                         <ExternalLink className="h-3.5 w-3.5" />
                         Open Large
@@ -464,7 +464,7 @@ export function PDFPreview({
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}
                     className={cn(
-                        "min-h-[440px] overflow-auto rounded-[20px] border border-white/60 bg-slate-100/70 p-4 shadow-inner",
+                        "min-h-[360px] overflow-auto rounded-[20px] border border-white/60 bg-slate-100/70 p-3 shadow-inner sm:min-h-[440px] sm:p-4",
                         panAvailable ? "select-none" : ""
                     )}
                     style={{

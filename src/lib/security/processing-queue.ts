@@ -17,10 +17,10 @@ type QueueState = {
 };
 
 const PROCESSING_QUEUE_STATE_KEY = "__unifypdf_processing_queue_state__";
-const DEFAULT_MAX_TOTAL = 2;
+const DEFAULT_MAX_TOTAL = 1;
 const DEFAULT_MAX_PRO = 1;
 const DEFAULT_MAX_FREE = 1;
-const DEFAULT_QUEUE_TIMEOUT_MS = 60_000;
+const DEFAULT_QUEUE_TIMEOUT_MS = 240_000;
 const DEFAULT_MAX_QUEUE_SIZE = 25;
 
 function asPositiveInt(value: string | undefined, fallback: number): number {
