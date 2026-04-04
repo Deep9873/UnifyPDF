@@ -8,6 +8,7 @@ import { MaintenanceBanner } from "@/components/system/maintenance-banner";
 import { GlobalAnnouncement } from "@/components/system/global-announcement";
 import { CookieConsentBanner } from "@/components/system/cookie-consent-banner";
 import { SITE_URL } from "@/lib/seo/config";
+import { getAdsenseClientId } from "@/lib/adsense";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -15,6 +16,7 @@ const inter = Inter({
 });
 
 const googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
+const adsenseClientId = getAdsenseClientId(process.env.ADSENSE_PUBLISHER_ID);
 
 export const metadata: Metadata = {
   title: "UnifyPDF - All-in-One PDF Toolkit",
@@ -72,6 +74,13 @@ export default function RootLayout({
         <link rel="icon" href="/icon.png" sizes="any" />
         <link rel="shortcut icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" href="/apple-icon.png" />
+        {adsenseClientId ? (
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClientId}`}
+            crossOrigin="anonymous"
+          />
+        ) : null}
       </head>
       <body className={`${inter.variable} font-sans`}>
         <ThemeProvider>

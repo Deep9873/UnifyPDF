@@ -16,6 +16,7 @@ import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 import { extractPdfTextPages } from "@/lib/server/pdf-text";
 import { logToolFailure } from "@/lib/server/tool-failure-log";
+import { CloudmersiveError, convertPdfWithCloudmersive } from "@/lib/server/cloudmersive";
 
 export const runtime = "nodejs";
 
@@ -104,6 +105,7 @@ export async function POST(req: NextRequest) {
 
   const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-pdf-ppt-"));
   let requestFile: File | null = null;
+  let cloudmersiveFailureCode: string | null = null;
 
   try {
     const formData = await req.formData();
@@ -141,7 +143,7 @@ export async function POST(req: NextRequest) {
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
     const outputPath = path.join(tempRoot, `${baseName}.pptx`);
     const inputBuffer = Buffer.from(await file.arrayBuffer());
-    const cacheKey = buildProcessingCacheKey("pdf-to-powerpoint:v2", inputBuffer);
+    const cacheKey = buildProcessingCacheKey("pdf-to-powerpoint:v3", inputBuffer);
     const cachedPptx = await readProcessingCache(cacheKey);
     if (cachedPptx) {
       return new NextResponse(cachedPptx as unknown as BodyInit, {
@@ -152,6 +154,7 @@ export async function POST(req: NextRequest) {
           "Content-Disposition": `attachment; filename="${baseName}.pptx"`,
           "Cache-Control": "no-store",
           "X-Processing-Cache": "hit",
+          "X-Conversion-Provider": "cache",
         },
       });
     }
@@ -159,23 +162,35 @@ export async function POST(req: NextRequest) {
     await fs.writeFile(inputPath, inputBuffer);
 
     let buffer: Buffer | null = null;
-    let usedFallback = false;
+    let provider: "cloudmersive" | "libreoffice" | "text-recovery" = "libreoffice";
+    let fallbackMode = "none";
     try {
       await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
-        await convertPdfToPptx(inputPath, tempRoot);
-      });
+        try {
+          buffer = await convertPdfWithCloudmersive("pptx", inputBuffer, `${baseName}.pdf`);
+          provider = "cloudmersive";
+          return;
+        } catch (error) {
+          if (error instanceof CloudmersiveError) {
+            cloudmersiveFailureCode = error.code;
+            fallbackMode = "cloudmersive-to-libreoffice";
+          }
+        }
 
-      buffer = await fs.readFile(outputPath).catch(() => null);
-      if (!buffer) {
-        throw new Error("NO_OUTPUT_FILE");
-      }
+        await convertPdfToPptx(inputPath, tempRoot);
+        buffer = await fs.readFile(outputPath).catch(() => null);
+        if (!buffer) {
+          throw new Error("NO_OUTPUT_FILE");
+        }
+      });
     } catch (error) {
       const detail = error instanceof Error ? error.message : "Conversion failed.";
       if (detail === "QUEUE_FULL" || detail === "QUEUE_TIMEOUT") {
         throw error;
       }
       buffer = await buildFallbackPresentation(inputBuffer);
-      usedFallback = true;
+      provider = "text-recovery";
+      fallbackMode = "text-recovery";
     }
 
     if (!buffer) {
@@ -191,7 +206,8 @@ export async function POST(req: NextRequest) {
         "Content-Disposition": `attachment; filename="${baseName}.pptx"`,
         "Cache-Control": "no-store",
         "X-Processing-Cache": "miss",
-        "X-Conversion-Fallback": usedFallback ? "text-recovery" : "none",
+        "X-Conversion-Provider": provider,
+        "X-Conversion-Fallback": fallbackMode,
       },
     });
   } catch (error) {
@@ -204,6 +220,7 @@ export async function POST(req: NextRequest) {
       errorMessage: detail,
       fileName: requestFile?.name || null,
       fileSize: requestFile?.size || null,
+      metadata: cloudmersiveFailureCode ? { cloudmersiveFailureCode } : null,
       ipAddress:
         req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
         req.headers.get("x-real-ip") ||

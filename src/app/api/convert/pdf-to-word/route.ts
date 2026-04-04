@@ -15,6 +15,7 @@ import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 import { logToolFailure } from "@/lib/server/tool-failure-log";
+import { CloudmersiveError, convertPdfWithCloudmersive } from "@/lib/server/cloudmersive";
 
 export const runtime = "nodejs";
 
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
 
   const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-pdf-word-"));
   let requestFile: File | null = null;
+  let cloudmersiveFailureCode: string | null = null;
 
   try {
     const formData = await req.formData();
@@ -110,7 +112,7 @@ export async function POST(req: NextRequest) {
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
     const outputPath = path.join(tempRoot, `${baseName}.docx`);
     const inputBuffer = Buffer.from(await file.arrayBuffer());
-    const cacheKey = buildProcessingCacheKey("pdf-to-word:v2", inputBuffer);
+    const cacheKey = buildProcessingCacheKey("pdf-to-word:v3", inputBuffer);
     const cachedDocx = await readProcessingCache(cacheKey);
     if (cachedDocx) {
       return new NextResponse(cachedDocx as unknown as BodyInit, {
@@ -120,16 +122,36 @@ export async function POST(req: NextRequest) {
           "Content-Disposition": `attachment; filename="${baseName}.docx"`,
           "Cache-Control": "no-store",
           "X-Processing-Cache": "hit",
+          "X-Conversion-Provider": "cache",
         },
       });
     }
 
     await fs.writeFile(inputPath, inputBuffer);
+    let docxBuffer: Buffer | null = null;
+    let provider: "cloudmersive" | "libreoffice" = "libreoffice";
+    let fallbackMode = "none";
+
     await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
+      try {
+        docxBuffer = await convertPdfWithCloudmersive("docx", inputBuffer, `${baseName}.pdf`);
+        provider = "cloudmersive";
+        return;
+      } catch (error) {
+        if (error instanceof CloudmersiveError) {
+          cloudmersiveFailureCode = error.code;
+          fallbackMode = "cloudmersive-to-libreoffice";
+        }
+      }
+
       await convertPdfToDocx(inputPath, tempRoot);
+      docxBuffer = await fs.readFile(outputPath);
     });
 
-    const docxBuffer = await fs.readFile(outputPath);
+    if (!docxBuffer) {
+      throw new Error("NO_OUTPUT_FILE");
+    }
+
     await writeProcessingCache(cacheKey, docxBuffer);
     return new NextResponse(docxBuffer as unknown as BodyInit, {
       status: 200,
@@ -138,6 +160,8 @@ export async function POST(req: NextRequest) {
         "Content-Disposition": `attachment; filename="${baseName}.docx"`,
         "Cache-Control": "no-store",
         "X-Processing-Cache": "miss",
+        "X-Conversion-Provider": provider,
+        "X-Conversion-Fallback": fallbackMode,
       },
     });
   } catch (error) {
@@ -150,6 +174,7 @@ export async function POST(req: NextRequest) {
       errorMessage: detail,
       fileName: requestFile?.name || null,
       fileSize: requestFile?.size || null,
+      metadata: cloudmersiveFailureCode ? { cloudmersiveFailureCode } : null,
       ipAddress:
         req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
         req.headers.get("x-real-ip") ||

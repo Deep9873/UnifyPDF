@@ -67,6 +67,8 @@ export default function EditPdfPage() {
   const [draftText, setDraftText] = useState("");
   const [edits, setEdits] = useState<Record<string, TextEdit>>({});
   const [zoom, setZoom] = useState(1);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  const RENDER_SCALE = 1.35;
 
   const file = files[activeIndex]?.file || null;
   const scrollToSectionIfOutside = (
@@ -94,6 +96,7 @@ export default function EditPdfPage() {
     setDraftText("");
     setEdits({});
     setZoom(1);
+    setCanvasSize({ width: 0, height: 0 });
   }, [file]);
 
   useEffect(() => {
@@ -151,7 +154,7 @@ export default function EditPdfPage() {
       try {
         const pdfjsLib = await ensurePdfJs();
         const page = await pdfDoc.getPage(pageNumber);
-        const viewport = page.getViewport({ scale: 1.35 * zoom });
+        const viewport = page.getViewport({ scale: RENDER_SCALE });
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext("2d");
@@ -159,6 +162,10 @@ export default function EditPdfPage() {
 
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
+        setCanvasSize({
+          width: Math.ceil(viewport.width),
+          height: Math.ceil(viewport.height),
+        });
         await page.render({ canvasContext: ctx, viewport }).promise;
 
         const text = await page.getTextContent();
@@ -191,9 +198,17 @@ export default function EditPdfPage() {
           const nw = Math.max(0.002, Math.min(1, width / viewport.width));
           const nh = Math.max(0.004, Math.min(1, height / viewport.height));
           const relFont = Math.max(0.004, Math.min(0.08, fontHeight / viewport.height));
+          const id = [
+            pageNumber,
+            Math.round(nx * 100000),
+            Math.round(ny * 100000),
+            Math.round(nw * 100000),
+            Math.round(nh * 100000),
+            raw.slice(0, 24),
+          ].join(":");
 
           items.push({
-            id: `${pageNumber}-${items.length}-${raw.slice(0, 24)}`,
+            id,
             page: pageNumber,
             text: raw,
             nx,
@@ -218,7 +233,7 @@ export default function EditPdfPage() {
     return () => {
       mounted = false;
     };
-  }, [pdfDoc, pageNumber, zoom]);
+  }, [pdfDoc, pageNumber]);
 
   const selectedItem = useMemo(() => {
     if (!selectedItemId) return null;
@@ -265,40 +280,52 @@ export default function EditPdfPage() {
       const bytes = await file.arrayBuffer();
       const pdf = await PDFDocument.load(bytes);
       const font = await pdf.embedFont(StandardFonts.Helvetica);
-
+      const editsByPage = new Map<number, TextEdit[]>();
       for (const edit of allEdits) {
-        const page = pdf.getPage(edit.page - 1);
+        const bucket = editsByPage.get(edit.page) || [];
+        bucket.push(edit);
+        editsByPage.set(edit.page, bucket);
+      }
+
+      for (const [pageNumberForEdit, pageEdits] of editsByPage.entries()) {
+        const page = pdf.getPage(pageNumberForEdit - 1);
         const width = page.getWidth();
         const height = page.getHeight();
-
-        const x = edit.nx * width;
-        const yTop = edit.ny * height;
-        const w = Math.max(1, edit.nw * width);
-        const h = Math.max(1, edit.nh * height);
-        const y = height - (yTop + h);
-
-        page.drawRectangle({
-          x: Math.max(0, x - 1),
-          y: Math.max(0, y - 1),
-          width: Math.min(width, w + 2),
-          height: Math.min(height, h + 2),
-          color: rgb(1, 1, 1),
-          opacity: 1,
+        const positioned = pageEdits.map((edit) => {
+          const x = edit.nx * width;
+          const yTop = edit.ny * height;
+          const w = Math.max(1, edit.nw * width);
+          const h = Math.max(1, edit.nh * height);
+          const y = height - (yTop + h);
+          return { edit, x, y, w, h };
         });
 
-        let fontSize = Math.max(6, Math.min(42, edit.relFont * height * 0.88));
-        const textWidth = font.widthOfTextAtSize(edit.newText, fontSize);
-        if (textWidth > w && textWidth > 0) {
-          fontSize = Math.max(6, fontSize * (w / textWidth));
+        for (const item of positioned) {
+          page.drawRectangle({
+            x: Math.max(0, item.x - 0.5),
+            y: Math.max(0, item.y - 0.5),
+            width: Math.min(width, item.w + 1),
+            height: Math.min(height, item.h + 1),
+            color: rgb(1, 1, 1),
+            opacity: 1,
+          });
         }
 
-        page.drawText(edit.newText, {
-          x,
-          y: y + Math.max(0, (h - fontSize) * 0.2),
-          size: fontSize,
-          font,
-          color: rgb(edit.color.r, edit.color.g, edit.color.b),
-        });
+        for (const item of positioned) {
+          let fontSize = Math.max(6, Math.min(42, item.edit.relFont * height * 0.88));
+          const textWidth = font.widthOfTextAtSize(item.edit.newText, fontSize);
+          if (textWidth > item.w && textWidth > 0) {
+            fontSize = Math.max(6, fontSize * (item.w / textWidth));
+          }
+
+          page.drawText(item.edit.newText, {
+            x: item.x,
+            y: item.y + Math.max(0, (item.h - fontSize) * 0.2),
+            size: fontSize,
+            font,
+            color: rgb(item.edit.color.r, item.edit.color.g, item.edit.color.b),
+          });
+        }
       }
 
       const out = await pdf.save();
@@ -392,8 +419,22 @@ export default function EditPdfPage() {
                   className="relative overflow-auto rounded-xl border border-gray-200 bg-gray-50"
                   style={{ maxHeight: "75vh" }}
                 >
-                  <div className="relative inline-block min-w-full">
-                    <canvas ref={canvasRef} className="h-auto max-w-none" />
+                  <div
+                    className="relative inline-block"
+                    style={{
+                      width: canvasSize.width ? canvasSize.width * zoom : undefined,
+                      height: canvasSize.height ? canvasSize.height * zoom : undefined,
+                      minWidth: canvasSize.width ? Math.max(canvasSize.width * zoom, 320) : 320,
+                    }}
+                  >
+                    <canvas
+                      ref={canvasRef}
+                      className="block"
+                      style={{
+                        width: canvasSize.width ? canvasSize.width * zoom : undefined,
+                        height: canvasSize.height ? canvasSize.height * zoom : undefined,
+                      }}
+                    />
                     <div className="pointer-events-none absolute inset-0">
                     {pageTextItems.map((item) => {
                       const edited = edits[item.id];

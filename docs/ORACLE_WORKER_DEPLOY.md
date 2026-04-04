@@ -83,6 +83,7 @@ JWT_EXPIRES_IN=7d
 GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID
 GOOGLE_CLIENT_SECRET=YOUR_GOOGLE_CLIENT_SECRET
 GOOGLE_REDIRECT_URI=https://www.unifypdf.click/api/auth/google/callback
+ADSENSE_PUBLISHER_ID=ca-pub-3708796769447102
 
 LIBREOFFICE_PATH=/usr/bin/libreoffice
 GHOSTSCRIPT_PATH=/usr/bin
@@ -90,6 +91,10 @@ PSTOEDIT_PATH=/usr/bin/pstoedit
 FFMPEG_PATH=/usr/bin/ffmpeg
 YT_DLP_PATH=/usr/local/bin/yt-dlp
 WORKER_PORT=3000
+
+CLOUDMERSIVE_ENABLED=false
+CLOUDMERSIVE_API_KEYS=
+CLOUDMERSIVE_TIMEOUT_MS=120000
 
 PROCESSING_MAX_CONCURRENCY=1
 PROCESSING_PRO_CONCURRENCY=1
@@ -102,11 +107,14 @@ PDF_TOOL_TIMEOUT_COMPRESS_MS=180000
 PDF_TOOL_TIMEOUT_CAD_MS=180000
 PDF_TOOL_TIMEOUT_PDFA_MS=120000
 PDF_TOOL_TIMEOUT_MEDIA_MS=300000
+WORKER_REQUEST_TIMEOUT_MS=900000
+WORKER_KEEP_ALIVE_TIMEOUT_MS=65000
 ```
 
 Important:
 - use the same `JWT_SECRET` as Vercel
 - `NEXT_PUBLIC_API_BASE_URL` on Vercel must point to this Oracle worker
+- when `package.json` changes, always run `npm ci` on Oracle before restarting PM2
 
 ## Start worker
 
@@ -187,4 +195,3 @@ pm2 logs unifypdf-worker --lines 200
 curl -I http://127.0.0.1:3000/healthz
 curl -I https://api.unifypdf.click/healthz
 ```
-
