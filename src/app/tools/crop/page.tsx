@@ -236,9 +236,10 @@ export default function CropPage() {
     });
   };
 
-  const beginDrag = (mode: DragMode, e: React.MouseEvent<HTMLElement>) => {
+  const beginDrag = (mode: DragMode, e: React.PointerEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     const p = pointFromClient(e.clientX, e.clientY);
     if (!p) return;
     dragRef.current = {
@@ -253,7 +254,7 @@ export default function CropPage() {
   useEffect(() => {
     if (!isDragging) return;
 
-    const handleMove = (e: MouseEvent) => {
+    const handleMove = (e: PointerEvent) => {
       const p = pointFromClient(e.clientX, e.clientY);
       if (!p) return;
       commitDragPoint(p);
@@ -264,15 +265,17 @@ export default function CropPage() {
       setIsDragging(false);
     };
 
-    window.addEventListener("mousemove", handleMove);
-    window.addEventListener("mouseup", handleUp);
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
     return () => {
-      window.removeEventListener("mousemove", handleMove);
-      window.removeEventListener("mouseup", handleUp);
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
     };
   }, [isDragging]);
 
-  const handleLayerMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleLayerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     beginDrag("draw", e);
   };
 
@@ -430,7 +433,8 @@ export default function CropPage() {
                   <div
                     ref={layerRef}
                     className="absolute inset-0 cursor-crosshair"
-                    onMouseDown={handleLayerMouseDown}
+                    onPointerDown={handleLayerPointerDown}
+                    style={{ touchAction: "none" }}
                   >
                     {cropRect ? (
                       <div
@@ -441,30 +445,30 @@ export default function CropPage() {
                           width: `${cropRect.nw * 100}%`,
                           height: `${cropRect.nh * 100}%`,
                         }}
-                        onMouseDown={(e) => beginDrag("move", e)}
+                        onPointerDown={(e) => beginDrag("move", e)}
                       >
                         <button
                           type="button"
                           aria-label="Resize from top-left"
-                          onMouseDown={(e) => beginDrag("resize-nw", e)}
+                          onPointerDown={(e) => beginDrag("resize-nw", e)}
                           className="absolute -left-2 -top-2 h-4 w-4 rounded-full border border-white bg-amber-500"
                         />
                         <button
                           type="button"
                           aria-label="Resize from top-right"
-                          onMouseDown={(e) => beginDrag("resize-ne", e)}
+                          onPointerDown={(e) => beginDrag("resize-ne", e)}
                           className="absolute -right-2 -top-2 h-4 w-4 rounded-full border border-white bg-amber-500"
                         />
                         <button
                           type="button"
                           aria-label="Resize from bottom-left"
-                          onMouseDown={(e) => beginDrag("resize-sw", e)}
+                          onPointerDown={(e) => beginDrag("resize-sw", e)}
                           className="absolute -bottom-2 -left-2 h-4 w-4 rounded-full border border-white bg-amber-500"
                         />
                         <button
                           type="button"
                           aria-label="Resize from bottom-right"
-                          onMouseDown={(e) => beginDrag("resize-se", e)}
+                          onPointerDown={(e) => beginDrag("resize-se", e)}
                           className="absolute -bottom-2 -right-2 h-4 w-4 rounded-full border border-white bg-amber-500"
                         />
                       </div>

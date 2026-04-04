@@ -14,6 +14,7 @@ import { queueBusyResponse } from "@/lib/security/queue-busy-response";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
+import { extractPdfTextPages } from "@/lib/server/pdf-text";
 
 export const runtime = "nodejs";
 
@@ -39,12 +40,55 @@ async function convertPdfToPptx(inputPath: string, outputDir: string): Promise<v
     outputDir,
     expectedOutputPath: outputPath,
     attempts: [
+      { convertTo: 'pptx:"Impress MS PowerPoint 2007 XML"', extraArgs: ["--infilter=impress_pdf_import"] },
+      { convertTo: 'pptx:"Impress MS PowerPoint 2007 XML"', extraArgs: ["--infilter=draw_pdf_import"] },
       { convertTo: 'pptx:"Impress MS PowerPoint 2007 XML"' },
+      { convertTo: "pptx", extraArgs: ["--infilter=impress_pdf_import"] },
       { convertTo: "pptx" },
     ],
     timeoutMs: LIBREOFFICE_CONVERT_TIMEOUT_MS,
     retriesPerCandidate: 2,
   });
+}
+
+async function buildFallbackPresentation(pdfBuffer: Buffer): Promise<Buffer> {
+  const PptxGenJS = (await import("pptxgenjs")).default;
+  const pages = await extractPdfTextPages(pdfBuffer);
+  const pptx = new PptxGenJS();
+  pptx.layout = "LAYOUT_WIDE";
+  pptx.author = "UnifyPDF";
+  pptx.company = "UnifyPDF";
+  pptx.subject = "PDF to PowerPoint fallback export";
+  pptx.title = "Converted PDF";
+
+  for (const page of pages) {
+    const slide = pptx.addSlide();
+    slide.background = { color: "FFFFFF" };
+    slide.addText(`Page ${page.pageNumber}`, {
+      x: 0.5,
+      y: 0.3,
+      w: 12.3,
+      h: 0.4,
+      fontSize: 22,
+      bold: true,
+      color: "111827",
+      margin: 0,
+    });
+    slide.addText(page.lines.length ? page.lines.join("\n") : "No extractable text found on this page.", {
+      x: 0.5,
+      y: 0.9,
+      w: 12.3,
+      h: 5.9,
+      fontSize: 13,
+      color: "1F2937",
+      margin: 0.08,
+      breakLine: false,
+      valign: "top",
+      fit: "shrink",
+    });
+  }
+
+  return (await pptx.write({ outputType: "nodebuffer" })) as Buffer;
 }
 
 export async function POST(req: NextRequest) {
@@ -110,11 +154,31 @@ export async function POST(req: NextRequest) {
     }
 
     await fs.writeFile(inputPath, inputBuffer);
-    await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
-      await convertPdfToPptx(inputPath, tempRoot);
-    });
 
-    const buffer = await fs.readFile(outputPath);
+    let buffer: Buffer | null = null;
+    let usedFallback = false;
+    try {
+      await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
+        await convertPdfToPptx(inputPath, tempRoot);
+      });
+
+      buffer = await fs.readFile(outputPath).catch(() => null);
+      if (!buffer) {
+        throw new Error("NO_OUTPUT_FILE");
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Conversion failed.";
+      if (detail === "QUEUE_FULL" || detail === "QUEUE_TIMEOUT") {
+        throw error;
+      }
+      buffer = await buildFallbackPresentation(inputBuffer);
+      usedFallback = true;
+    }
+
+    if (!buffer) {
+      throw new Error("NO_OUTPUT_FILE");
+    }
+
     await writeProcessingCache(cacheKey, buffer);
     return new NextResponse(buffer as unknown as BodyInit, {
       status: 200,
@@ -124,6 +188,7 @@ export async function POST(req: NextRequest) {
         "Content-Disposition": `attachment; filename="${baseName}.pptx"`,
         "Cache-Control": "no-store",
         "X-Processing-Cache": "miss",
+        "X-Conversion-Fallback": usedFallback ? "text-recovery" : "none",
       },
     });
   } catch (error) {

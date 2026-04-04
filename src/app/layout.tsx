@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { UserHydrator } from "@/components/auth/user-hydrator";
 import { MaintenanceBanner } from "@/components/system/maintenance-banner";
 import { GlobalAnnouncement } from "@/components/system/global-announcement";
+import { CookieConsentBanner } from "@/components/system/cookie-consent-banner";
 import { SITE_URL } from "@/lib/seo/config";
 
 const inter = Inter({
@@ -78,6 +79,7 @@ export default function RootLayout({
             <UserHydrator />
             <GlobalAnnouncement />
             <MaintenanceBanner />
+            <CookieConsentBanner />
             {children}
           </ErrorBoundary>
         </ThemeProvider>

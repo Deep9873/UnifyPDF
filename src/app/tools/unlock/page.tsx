@@ -35,7 +35,7 @@ export default function UnlockPDFPage() {
             if (error.message?.includes("password")) {
                 alert("Incorrect password. Please try again.");
             } else {
-                alert("This PDF might use an unsupported encryption standard. Try our Pro version for advanced security.");
+                alert("This PDF may use an unsupported encryption standard. Server-side qpdf support is needed for this case.");
             }
             return null;
         }

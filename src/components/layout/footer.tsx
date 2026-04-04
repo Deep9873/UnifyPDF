@@ -88,7 +88,7 @@ export function Footer() {
                         (c) {new Date().getFullYear()} {APP_NAME}. All rights reserved.
                     </p>
                     <div className="flex items-center gap-4">
-                        <Link href="/sitemap" className="text-sm font-semibold text-gray-600 hover:text-brand-primary">
+                        <Link href="/sitemap.xml" className="text-sm font-semibold text-gray-600 hover:text-brand-primary">
                             Sitemap
                         </Link>
                         <p className="text-sm text-gray-500 flex items-center gap-1">

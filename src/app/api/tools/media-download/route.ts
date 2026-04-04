@@ -370,6 +370,17 @@ function htmlDecode(value: string) {
     .replace(/&gt;/g, ">");
 }
 
+function decodeJsonEscapedString(value: string): string {
+  try {
+    return JSON.parse(`"${value.replace(/"/g, '\\"')}"`);
+  } catch {
+    return value
+      .replace(/\\u0026/g, "&")
+      .replace(/\\u002F/gi, "/")
+      .replace(/\\\//g, "/");
+  }
+}
+
 function readMetaContent(html: string, property: string): string | null {
   const escaped = property.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const patterns = [
@@ -544,10 +555,51 @@ async function tryInstagramHtmlSidecarFallback(
   }
 
   if (items.length <= 1) {
-    throw new Error("INSTAGRAM_HTML_SIDECAR_EMPTY");
+    const mediaMatches = Array.from(
+      html.matchAll(/"(video_url|display_url)":"([^"]+)"/g),
+      (match) => ({
+        type: match[1],
+        url: decodeJsonEscapedString(match[2]),
+      })
+    )
+      .filter((entry) => entry.url.startsWith("http"))
+      .filter((entry, index, list) => list.findIndex((candidate) => candidate.url === entry.url) === index);
+
+    if (mediaMatches.length <= 1) {
+      throw new Error("INSTAGRAM_HTML_SIDECAR_EMPTY");
+    }
+
+    for (const [index, media] of mediaMatches.entries()) {
+      const remote = await downloadRemoteFile(media.url, parsedUrl.toString());
+      const ext =
+        path.extname(new URL(media.url).pathname).toLowerCase() ||
+        getExtensionFromContentType(remote.contentType) ||
+        (media.type === "video_url" ? ".mp4" : ".jpg");
+
+      items.push({
+        name: `${safeBase}-${String(index + 1).padStart(2, "0")}${ext}`,
+        buffer: remote.buffer,
+        ext,
+        contentType: remote.contentType,
+      });
+    }
   }
 
   return items;
+}
+
+function replaceFormatSelector(args: string[], selector: string): string[] {
+  const next = [...args];
+  const formatIndex = next.findIndex((value) => value === "-f");
+  if (formatIndex >= 0 && formatIndex < next.length - 1) {
+    next[formatIndex + 1] = selector;
+    return next;
+  }
+  const urlArg = next.pop();
+  if (urlArg) {
+    next.push("-f", selector, urlArg);
+  }
+  return next;
 }
 
 async function tryInstagramHtmlFallback(parsedUrl: URL) {
@@ -874,6 +926,32 @@ export async function POST(req: NextRequest) {
         });
       }
     } catch (error) {
+      const primaryMessage = error instanceof Error ? error.message : "DOWNLOAD_FAILED";
+      const canRetryWithBestAvailable =
+        !audioOnly &&
+        !isInstagramPostDownload &&
+        (primaryMessage.includes("Requested format is not available") ||
+          primaryMessage === "OUTPUT_NOT_FOUND");
+
+      if (canRetryWithBestAvailable) {
+        const relaxedArgs = replaceFormatSelector(
+          args,
+          source === "instagram"
+            ? "best[ext=mp4]/best"
+            : ffmpegAvailable
+              ? "bestvideo+bestaudio/best"
+              : "best[ext=mp4]/best"
+        );
+
+        try {
+          await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
+            await runCommandWithCandidates(getYtDlpCandidates(), relaxedArgs);
+          });
+        } catch {
+          // Continue into Instagram/public fallbacks below.
+        }
+      }
+
       try {
         if (source === "instagram" && !instagramInstaloaderItems?.length) {
           instagramInstaloaderItems = await tryInstagramInstaloaderFallback(parsedUrl, safeBase);

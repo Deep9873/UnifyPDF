@@ -14,6 +14,7 @@ import { queueBusyResponse } from "@/lib/security/queue-busy-response";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
+import { extractPdfTextPages } from "@/lib/server/pdf-text";
 
 export const runtime = "nodejs";
 
@@ -39,12 +40,28 @@ async function convertPdfToXlsx(inputPath: string, outputDir: string): Promise<v
     outputDir,
     expectedOutputPath: outputPath,
     attempts: [
+      { convertTo: 'xlsx:"Calc MS Excel 2007 XML"', extraArgs: ["--infilter=calc_pdf_import"] },
       { convertTo: 'xlsx:"Calc MS Excel 2007 XML"' },
+      { convertTo: "xlsx", extraArgs: ["--infilter=calc_pdf_import"] },
       { convertTo: "xlsx" },
     ],
     timeoutMs: LIBREOFFICE_CONVERT_TIMEOUT_MS,
     retriesPerCandidate: 2,
   });
+}
+
+async function buildFallbackWorkbook(pdfBuffer: Buffer): Promise<Buffer> {
+  const XLSX = await import("xlsx");
+  const pages = await extractPdfTextPages(pdfBuffer);
+  const workbook = XLSX.utils.book_new();
+
+  for (const page of pages) {
+    const rows = (page.lines.length ? page.lines : [""]).map((line) => [line]);
+    const sheet = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(workbook, sheet, `Page ${page.pageNumber}`.slice(0, 31));
+  }
+
+  return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
 
 export async function POST(req: NextRequest) {
@@ -110,11 +127,31 @@ export async function POST(req: NextRequest) {
     }
 
     await fs.writeFile(inputPath, inputBuffer);
-    await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
-      await convertPdfToXlsx(inputPath, tempRoot);
-    });
 
-    const buffer = await fs.readFile(outputPath);
+    let buffer: Buffer | null = null;
+    let usedFallback = false;
+    try {
+      await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
+        await convertPdfToXlsx(inputPath, tempRoot);
+      });
+
+      buffer = await fs.readFile(outputPath).catch(() => null);
+      if (!buffer) {
+        throw new Error("NO_OUTPUT_FILE");
+      }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Conversion failed.";
+      if (detail === "QUEUE_FULL" || detail === "QUEUE_TIMEOUT") {
+        throw error;
+      }
+      buffer = await buildFallbackWorkbook(inputBuffer);
+      usedFallback = true;
+    }
+
+    if (!buffer) {
+      throw new Error("NO_OUTPUT_FILE");
+    }
+
     await writeProcessingCache(cacheKey, buffer);
     return new NextResponse(buffer as unknown as BodyInit, {
       status: 200,
@@ -124,6 +161,7 @@ export async function POST(req: NextRequest) {
         "Content-Disposition": `attachment; filename="${baseName}.xlsx"`,
         "Cache-Control": "no-store",
         "X-Processing-Cache": "miss",
+        "X-Conversion-Fallback": usedFallback ? "text-recovery" : "none",
       },
     });
   } catch (error) {

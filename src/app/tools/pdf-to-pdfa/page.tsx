@@ -16,7 +16,7 @@ export default function PdfToPdfaPage() {
 
   const outputName = useMemo(() => {
     const sourceName = files[activeIndex]?.name || "document.pdf";
-    return `${sourceName.replace(/\.pdf$/i, "")}-pdfa.pdf`;
+    return `${sourceName.replace(/\.pdf$/i, "")}-pdf-a.pdf`;
   }, [files, activeIndex]);
 
   const handleConvert = async (options?: {

@@ -42,7 +42,6 @@ const SEO_PRESET_PATHS = [
   "/careers",
   "/status",
   "/help-center",
-  "/sitemap",
   "/best-alternative-to-ilovepdf",
   "/smallpdf-vs-unifypdf",
   "/adobe-acrobat-vs-unifypdf",

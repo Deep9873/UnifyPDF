@@ -149,6 +149,15 @@ export async function POST(req: NextRequest) {
         { status: 500 }
       );
     }
+    if (detail === "NO_OUTPUT_FILE") {
+      return NextResponse.json(
+        {
+          error:
+            "Conversion failed. This PDF could not be turned into a layout-preserving Word file. Try a simpler PDF or export to PowerPoint/Excel first.",
+        },
+        { status: 500 }
+      );
+    }
     return NextResponse.json({ error: `Conversion failed. ${detail.slice(0, 220)}` }, { status: 500 });
   } finally {
     await fs.rm(tempRoot, { recursive: true, force: true });

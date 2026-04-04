@@ -4,6 +4,8 @@ import { useState } from "react";
 import { FileType, Globe, Code, Download } from "lucide-react";
 import { ToolLayout } from "@/components/tools/tool-layout";
 import { ProcessButton } from "@/components/tools/process-button";
+import { getApiErrorMessage } from "@/lib/client/api-error";
+import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { cn } from "@/lib/utils";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
@@ -126,14 +128,21 @@ export default function HtmlToPdfPage() {
 
             if (mode === "url") {
                 try {
-                    // Use a public CORS proxy to fetch the HTML content
-                    // Note: This is a client-side workaround. For production, a backend service is better.
-                    const response = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`);
-                    const data = await response.json();
+                    const response = await fetchWithRetry("/api/tools/fetch-html", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ url }),
+                    });
 
-                    if (!data.contents) throw new Error("Could not fetch website content");
+                    if (!response.ok) {
+                        throw new Error(await getApiErrorMessage(response, "Could not fetch website content"));
+                    }
 
-                    const safeHtml = sanitizeFetchedHtml(data.contents, url);
+                    const data = (await response.json()) as { html?: string; finalUrl?: string };
+                    if (!data.html) throw new Error("Could not fetch website content");
+
+                    const effectiveUrl = data.finalUrl || url;
+                    const safeHtml = sanitizeFetchedHtml(data.html, effectiveUrl);
                     container.innerHTML = `
                         <div style="padding: 0; background: #fff;">
                             ${safeHtml}
@@ -149,7 +158,11 @@ export default function HtmlToPdfPage() {
                     // Race with timeout to prevent hang
                     await Promise.race([Promise.all(imagePromises), new Promise(r => setTimeout(r, 8000))]);
                 } catch (err) {
-                    throw new Error("Target website blocks discovery. Use Code or File mode.");
+                    throw new Error(
+                        err instanceof Error
+                            ? err.message
+                            : "Target website blocks discovery. Use Code or File mode."
+                    );
                 }
             } else if (mode === "file") {
                 container.innerHTML = `<div style="padding: 40px">${uploadedHtml}</div>`;

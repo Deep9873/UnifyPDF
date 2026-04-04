@@ -157,7 +157,7 @@ export async function POST(req: NextRequest) {
 
     const baseName = sanitizeBaseName(file.name);
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
-    const outputPath = path.join(tempRoot, `${baseName}-pdfa.pdf`);
+    const outputPath = path.join(tempRoot, `${baseName}-pdf-a.pdf`);
     const inputBuffer = Buffer.from(await file.arrayBuffer());
     const cacheKey = buildProcessingCacheKey("pdf-to-pdfa:v2", inputBuffer);
     const cachedPdf = await readProcessingCache(cacheKey);
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
         status: 200,
         headers: {
           "Content-Type": "application/pdf",
-          "Content-Disposition": `attachment; filename="${baseName}-pdfa.pdf"`,
+          "Content-Disposition": `attachment; filename="${baseName}-pdf-a.pdf"`,
           "Cache-Control": "no-store",
           "X-Processing-Cache": "hit",
         },
@@ -184,7 +184,7 @@ export async function POST(req: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${baseName}-pdfa.pdf"`,
+        "Content-Disposition": `attachment; filename="${baseName}-pdf-a.pdf"`,
         "Cache-Control": "no-store",
         "X-Processing-Cache": "miss",
       },

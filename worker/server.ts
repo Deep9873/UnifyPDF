@@ -25,6 +25,7 @@ const routeLoaders: Record<string, RouteLoader> = {
   "/api/tools/compress": () => import("../src/app/api/tools/compress/route.ts"),
   "/api/tools/media-download": () => import("../src/app/api/tools/media-download/route.ts"),
   "/api/convert/word-to-pdf": () => import("../src/app/api/convert/word-to-pdf/route.ts"),
+  "/api/convert/excel-to-pdf": () => import("../src/app/api/convert/excel-to-pdf/route.ts"),
   "/api/convert/ppt-to-pdf": () => import("../src/app/api/convert/ppt-to-pdf/route.ts"),
   "/api/convert/pdf-to-word": () => import("../src/app/api/convert/pdf-to-word/route.ts"),
   "/api/convert/pdf-to-powerpoint": () => import("../src/app/api/convert/pdf-to-powerpoint/route.ts"),

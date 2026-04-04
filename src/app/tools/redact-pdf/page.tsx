@@ -179,29 +179,30 @@ export default function RedactPdfPage() {
     return { x, y, w, h };
   }, [dragStart, dragCurrent]);
 
-  const pointFromEvent = (e: React.MouseEvent<HTMLDivElement>) => {
+  const pointFromClient = (clientX: number, clientY: number) => {
     const box = layerRef.current?.getBoundingClientRect();
     if (!box) return null;
-    const x = clamp01((e.clientX - box.left) / box.width);
-    const y = clamp01((e.clientY - box.top) / box.height);
+    const x = clamp01((clientX - box.left) / box.width);
+    const y = clamp01((clientY - box.top) / box.height);
     return { x, y };
   };
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    const p = pointFromEvent(e);
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const p = pointFromClient(e.clientX, e.clientY);
     if (!p) return;
     setDragStart(p);
     setDragCurrent(p);
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragStart) return;
-    const p = pointFromEvent(e);
+    const p = pointFromClient(e.clientX, e.clientY);
     if (!p) return;
     setDragCurrent(p);
   };
 
-  const handleMouseUp = () => {
+  const handlePointerUp = () => {
     if (!dragStart || !dragCurrent) {
       setDragStart(null);
       setDragCurrent(null);
@@ -345,15 +346,17 @@ export default function RedactPdfPage() {
                   <div
                     ref={layerRef}
                     className="absolute inset-0 cursor-crosshair"
-                    onMouseDown={handleMouseDown}
-                    onMouseMove={handleMouseMove}
-                    onMouseUp={handleMouseUp}
-                    onMouseLeave={handleMouseUp}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerUp}
+                    onPointerLeave={handlePointerUp}
+                    style={{ touchAction: "none" }}
                   >
                     {activeRects.map((rect) => (
                       <div
                         key={rect.id}
-                        className="group absolute border border-red-600 bg-black/70"
+                        className="absolute border border-red-600 bg-black/70"
                         style={{
                           left: `${rect.nx * 100}%`,
                           top: `${rect.ny * 100}%`,
@@ -367,7 +370,7 @@ export default function RedactPdfPage() {
                             e.stopPropagation();
                             removeRect(rect.id);
                           }}
-                          className="absolute -right-2 -top-2 hidden rounded-full bg-white p-1 text-red-600 shadow group-hover:block"
+                          className="absolute -right-2 -top-2 rounded-full bg-white p-1 text-red-600 shadow"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
