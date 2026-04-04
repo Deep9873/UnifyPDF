@@ -181,7 +181,7 @@ export function FileUploadZone({
                             <FileText className="w-5 h-5 text-primary-500" />
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-gray-900 truncate">
+                            <p className="break-all text-sm font-medium text-gray-900">
                                 {fileItem.name}
                                 {!multiple && files.length > 1 && (
                                     <span className="ml-2 text-[10px] text-primary-500 bg-primary-50 px-1.5 py-0.5 rounded-full uppercase font-black">Active</span>

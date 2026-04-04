@@ -12,6 +12,7 @@ import { queueBusyResponse } from "@/lib/security/queue-busy-response";
 import { enforceUsageLimitForRequest } from "@/lib/usage/anonymous-limit";
 import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
+import { logToolFailure } from "@/lib/server/tool-failure-log";
 
 export const runtime = "nodejs";
 
@@ -804,6 +805,12 @@ export async function POST(req: NextRequest) {
 
   let tempRoot = "";
   let instagramInstaloaderError: string | null = null;
+  let sourceUrlForLog: string | null = null;
+  let sourceForLog: Source = "youtube";
+  let qualityForLog: Quality = "1080";
+  let exportTypeForLog: ExportType = "mp4";
+  let audioOnlyForLog = false;
+  let modeForLog: DownloadMode = "video";
   try {
     const formData = await req.formData();
     const urlRaw = String(formData.get("url") || "").trim();
@@ -830,6 +837,11 @@ export async function POST(req: NextRequest) {
         : "mp4";
     const downloadMode: DownloadMode =
       downloadModeRaw === "instagram_post" ? "instagram_post" : "video";
+    sourceForLog = source;
+    qualityForLog = quality;
+    exportTypeForLog = exportType;
+    audioOnlyForLog = audioOnly;
+    modeForLog = downloadMode;
     const priorityRequested =
       queueTier === "PRO" &&
       (priorityRaw === "1" || priorityRaw === "true" || priorityRaw === "yes" || priorityRaw === "on");
@@ -839,6 +851,7 @@ export async function POST(req: NextRequest) {
     }
 
     const parsedUrl = ensureSupportedUrl(urlRaw, source);
+    sourceUrlForLog = parsedUrl.toString();
     const safeBase = sanitizeBaseName(
       parsedUrl.pathname.split("/").filter(Boolean).pop() || source
     );
@@ -1169,6 +1182,25 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Download failed.";
+    await logToolFailure({
+      actorId: auth.ok ? auth.user.id : null,
+      tool: sourceForLog === "instagram" ? "media-download-instagram" : "media-download-youtube",
+      route: "/api/tools/media-download",
+      errorMessage: message,
+      sourceUrl: sourceUrlForLog || null,
+      metadata: {
+        source: sourceForLog,
+        quality: qualityForLog,
+        exportType: exportTypeForLog,
+        audioOnly: audioOnlyForLog,
+        mode: modeForLog,
+      },
+      ipAddress:
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        req.headers.get("x-real-ip") ||
+        null,
+      userAgent: req.headers.get("user-agent"),
+    });
     if (message === "INVALID_URL" || message === "UNSUPPORTED_URL") {
       return NextResponse.json(
         { error: "Only valid YouTube links, Instagram Reels URLs, or Instagram post URLs are supported." },

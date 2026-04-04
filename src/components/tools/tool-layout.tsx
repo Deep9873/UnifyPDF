@@ -206,7 +206,7 @@ export function ToolLayout({
                                                     )}>
                                                         <FileText className="w-4 h-4" />
                                                     </div>
-                                                    <span className={cn("text-xs font-bold truncate", isSelected ? "text-gray-900" : "text-gray-500")}>
+                                                    <span className={cn("break-all text-xs font-bold", isSelected ? "text-gray-900" : "text-gray-500")}>
                                                         {f.name}
                                                     </span>
                                                 </div>
@@ -225,7 +225,7 @@ export function ToolLayout({
                                 </div>
                                 <div>
                                     <span className="text-[10px] uppercase font-black tracking-widest text-primary-400 block mb-0.5">Selected Document</span>
-                                    <span className="text-xs font-bold text-gray-900 truncate max-w-[200px] block">
+                                    <span className="block max-w-[260px] break-all text-xs font-bold text-gray-900">
                                         {files[0].name}
                                     </span>
                                 </div>

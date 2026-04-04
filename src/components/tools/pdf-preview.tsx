@@ -389,7 +389,7 @@ export function PDFPreview({
                         <Eye className="h-4 w-4 text-primary-500" />
                         Live Preview
                     </h3>
-                    <p className="mt-1 max-w-[320px] truncate text-xs text-gray-500">{file.name}</p>
+                    <p className="mt-1 max-w-[320px] break-all text-xs text-gray-500">{file.name}</p>
                 </div>
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">

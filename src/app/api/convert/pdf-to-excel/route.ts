@@ -15,6 +15,7 @@ import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 import { extractPdfTextPages } from "@/lib/server/pdf-text";
+import { logToolFailure } from "@/lib/server/tool-failure-log";
 
 export const runtime = "nodejs";
 
@@ -75,10 +76,12 @@ export async function POST(req: NextRequest) {
   });
 
   const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-pdf-xlsx-"));
+  let requestFile: File | null = null;
 
   try {
     const formData = await req.formData();
     const file = formData.get("file");
+    requestFile = file instanceof File ? file : null;
     const priorityRaw = String(
       formData.get("priorityProcessing") || req.headers.get("x-priority-processing") || ""
     ).toLowerCase();
@@ -167,6 +170,19 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Conversion failed.";
     console.error("PDF to Excel conversion error:", detail);
+    await logToolFailure({
+      actorId: auth.ok ? auth.user.id : null,
+      tool: "pdf-to-excel",
+      route: "/api/convert/pdf-to-excel",
+      errorMessage: detail,
+      fileName: requestFile?.name || null,
+      fileSize: requestFile?.size || null,
+      ipAddress:
+        req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+        req.headers.get("x-real-ip") ||
+        null,
+      userAgent: req.headers.get("user-agent"),
+    });
     if (detail === "QUEUE_FULL" || detail === "QUEUE_TIMEOUT") {
       return queueBusyResponse();
     }

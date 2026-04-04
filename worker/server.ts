@@ -2,6 +2,7 @@ import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { NextRequest, NextResponse } from "next/server.js";
 import { getProcessingQueueSnapshot } from "../src/lib/security/processing-queue";
+import { logToolFailure } from "../src/lib/server/tool-failure-log";
 
 type RouteModule = {
   GET?: (req: NextRequest) => Promise<Response> | Response;
@@ -200,6 +201,20 @@ const server = http.createServer(async (req, res) => {
     await sendResponse(res, response);
   } catch (error) {
     console.error("Worker request error:", error);
+    await logToolFailure({
+      tool: "worker-request",
+      route: req.url || "/unknown",
+      errorMessage: error instanceof Error ? error.message : "Internal worker error.",
+      metadata: {
+        method: req.method || "GET",
+      },
+      ipAddress:
+        (typeof req.headers["x-forwarded-for"] === "string"
+          ? req.headers["x-forwarded-for"].split(",")[0]?.trim()
+          : null) ||
+        (typeof req.headers["x-real-ip"] === "string" ? req.headers["x-real-ip"] : null),
+      userAgent: typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null,
+    });
     const response = jsonResponse({ error: "Internal worker error." }, 500);
     applyCorsHeaders(response, normalizeOrigin(req.headers.origin));
     await sendResponse(res, response);

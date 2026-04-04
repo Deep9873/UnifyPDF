@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, FileText, Save } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, FileText, Save, ZoomIn, ZoomOut } from "lucide-react";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
@@ -22,6 +22,7 @@ type EditableTextItem = {
   nw: number;
   nh: number;
   relFont: number;
+  color: { r: number; g: number; b: number };
 };
 
 type TextEdit = EditableTextItem & {
@@ -53,6 +54,7 @@ async function ensurePdfJs(): Promise<any> {
 export default function EditPdfPage() {
   const { files, activeIndex } = useFileStore();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const previewScrollRef = useRef<HTMLDivElement>(null);
   const previewFocusRef = useRef<HTMLDivElement>(null);
   const editPanelRef = useRef<HTMLDivElement>(null);
   const [pdfDoc, setPdfDoc] = useState<PdfJsDoc | null>(null);
@@ -64,6 +66,7 @@ export default function EditPdfPage() {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [draftText, setDraftText] = useState("");
   const [edits, setEdits] = useState<Record<string, TextEdit>>({});
+  const [zoom, setZoom] = useState(1);
 
   const file = files[activeIndex]?.file || null;
   const scrollToSectionIfOutside = (
@@ -90,6 +93,7 @@ export default function EditPdfPage() {
     setSelectedItemId(null);
     setDraftText("");
     setEdits({});
+    setZoom(1);
   }, [file]);
 
   useEffect(() => {
@@ -147,7 +151,7 @@ export default function EditPdfPage() {
       try {
         const pdfjsLib = await ensurePdfJs();
         const page = await pdfDoc.getPage(pageNumber);
-        const viewport = page.getViewport({ scale: 1.35 });
+        const viewport = page.getViewport({ scale: 1.35 * zoom });
         const canvas = canvasRef.current;
         if (!canvas) return;
         const ctx = canvas.getContext("2d");
@@ -159,6 +163,17 @@ export default function EditPdfPage() {
 
         const text = await page.getTextContent();
         const items: EditableTextItem[] = [];
+
+        const sampleColor = (x: number, yTop: number, width: number, height: number) => {
+          const sampleX = Math.max(0, Math.min(canvas.width - 1, Math.round(x + width / 2)));
+          const sampleY = Math.max(0, Math.min(canvas.height - 1, Math.round(yTop + height / 2)));
+          const pixel = ctx.getImageData(sampleX, sampleY, 1, 1).data;
+          return {
+            r: pixel[0] / 255,
+            g: pixel[1] / 255,
+            b: pixel[2] / 255,
+          };
+        };
 
         for (const t of text.items as Array<any>) {
           const raw = String(t.str || "");
@@ -186,6 +201,7 @@ export default function EditPdfPage() {
             nw,
             nh,
             relFont,
+            color: sampleColor(x, yTop, width, height),
           });
         }
 
@@ -202,7 +218,7 @@ export default function EditPdfPage() {
     return () => {
       mounted = false;
     };
-  }, [pdfDoc, pageNumber]);
+  }, [pdfDoc, pageNumber, zoom]);
 
   const selectedItem = useMemo(() => {
     if (!selectedItemId) return null;
@@ -281,7 +297,7 @@ export default function EditPdfPage() {
           y: y + Math.max(0, (h - fontSize) * 0.2),
           size: fontSize,
           font,
-          color: rgb(0.08, 0.1, 0.16),
+          color: rgb(edit.color.r, edit.color.g, edit.color.b),
         });
       }
 
@@ -291,6 +307,13 @@ export default function EditPdfPage() {
       console.error("Edit PDF apply failed:", error);
       return null;
     }
+  };
+
+  const openPreviewInNewTab = async () => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    window.open(url, "_blank", "noopener,noreferrer");
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
 
   return (
@@ -316,6 +339,30 @@ export default function EditPdfPage() {
                 <div className="text-sm font-semibold text-gray-800">Interactive Editor</div>
                 <div className="flex items-center gap-2">
                   <button
+                    onClick={() => setZoom((value) => Math.max(0.7, Number((value - 0.15).toFixed(2))))}
+                    className="rounded-lg border border-gray-200 bg-white p-1.5"
+                    aria-label="Zoom out"
+                  >
+                    <ZoomOut className="h-4 w-4" />
+                  </button>
+                  <span className="min-w-[56px] text-center text-xs font-medium text-gray-600">
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <button
+                    onClick={() => setZoom((value) => Math.min(2.5, Number((value + 0.15).toFixed(2))))}
+                    className="rounded-lg border border-gray-200 bg-white p-1.5"
+                    aria-label="Zoom in"
+                  >
+                    <ZoomIn className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={openPreviewInNewTab}
+                    className="rounded-lg border border-gray-200 bg-white p-1.5"
+                    aria-label="Open original PDF in new tab"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </button>
+                  <button
                     onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
                     disabled={pageNumber <= 1}
                     className="rounded-lg border border-gray-200 bg-white p-1.5 disabled:opacity-40"
@@ -340,9 +387,14 @@ export default function EditPdfPage() {
                   {previewError}
                 </div>
               ) : (
-                <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
-                  <canvas ref={canvasRef} className="w-full h-auto" />
-                  <div className="pointer-events-none absolute inset-0">
+                <div
+                  ref={previewScrollRef}
+                  className="relative overflow-auto rounded-xl border border-gray-200 bg-gray-50"
+                  style={{ maxHeight: "75vh" }}
+                >
+                  <div className="relative inline-block min-w-full">
+                    <canvas ref={canvasRef} className="h-auto max-w-none" />
+                    <div className="pointer-events-none absolute inset-0">
                     {pageTextItems.map((item) => {
                       const edited = edits[item.id];
                       const isSelected = item.id === selectedItemId;
@@ -373,6 +425,7 @@ export default function EditPdfPage() {
                         />
                       );
                     })}
+                    </div>
                   </div>
 
                   {loadingPreview && (

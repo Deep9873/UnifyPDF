@@ -15,6 +15,7 @@ import {
   Bell,
   Wrench,
   LifeBuoy,
+  AlertTriangle,
   Menu,
   X,
   Sun,
@@ -34,6 +35,7 @@ const navItems = [
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/notifications", label: "Notifications", icon: Bell },
   { href: "/admin/tickets", label: "Tickets", icon: LifeBuoy },
+  { href: "/admin/errors", label: "Errors", icon: AlertTriangle },
   { href: "/admin/system", label: "Advanced", icon: Wrench },
 ];
 
