@@ -7,8 +7,10 @@ import { UserHydrator } from "@/components/auth/user-hydrator";
 import { MaintenanceBanner } from "@/components/system/maintenance-banner";
 import { GlobalAnnouncement } from "@/components/system/global-announcement";
 import { CookieConsentBanner } from "@/components/system/cookie-consent-banner";
+import { PublicToolCatalogProvider } from "@/components/providers/public-tool-catalog-provider";
 import { SITE_URL } from "@/lib/seo/config";
 import { getAdsenseClientId } from "@/lib/adsense";
+import { getEnabledPublicToolIds } from "@/lib/public-tool-catalog";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -60,11 +62,13 @@ export const metadata: Metadata = {
 
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const enabledToolIds = await getEnabledPublicToolIds();
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -84,13 +88,15 @@ export default function RootLayout({
       </head>
       <body className={`${inter.variable} font-sans`}>
         <ThemeProvider>
-          <ErrorBoundary>
-            <UserHydrator />
-            <GlobalAnnouncement />
-            <MaintenanceBanner />
-            <CookieConsentBanner />
-            {children}
-          </ErrorBoundary>
+          <PublicToolCatalogProvider enabledToolIds={enabledToolIds}>
+            <ErrorBoundary>
+              <UserHydrator />
+              <GlobalAnnouncement />
+              <MaintenanceBanner />
+              <CookieConsentBanner />
+              {children}
+            </ErrorBoundary>
+          </PublicToolCatalogProvider>
         </ThemeProvider>
         <Toaster
           position="bottom-right"

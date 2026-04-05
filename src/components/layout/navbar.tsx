@@ -13,10 +13,11 @@ import {
     Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PDF_TOOLS, APP_NAME } from "@/lib/constants";
+import { APP_NAME } from "@/lib/constants";
 import siteLogo from "@/app/logo.png";
 import { usePathname, useRouter } from "next/navigation";
 import { useUserStore } from "@/lib/store";
+import { usePublicToolCatalog } from "@/components/providers/public-tool-catalog-provider";
 
 export function Navbar() {
     const router = useRouter();
@@ -35,6 +36,7 @@ export function Navbar() {
     const user = useUserStore((s) => s.user);
     const setUser = useUserStore((s) => s.setUser);
     const clearUser = useUserStore((s) => s.clearUser);
+    const { tools } = usePublicToolCatalog();
     const isAdmin = String(user?.adminRole || "").includes("ADMIN");
     const dashboardHref = isAdmin ? "/admin" : "/dashboard";
 
@@ -51,10 +53,10 @@ export function Navbar() {
     const searchResults = useMemo(() => {
         const q = globalSearch.trim().toLowerCase();
         if (!q) return [];
-        return PDF_TOOLS.filter((tool) =>
+        return tools.filter((tool) =>
             `${tool.name} ${tool.description} ${tool.id} ${tool.category}`.toLowerCase().includes(q)
         ).slice(0, 8);
-    }, [globalSearch]);
+    }, [globalSearch, tools]);
 
     const handleLogout = async () => {
         if (isLoggingOut) return;
@@ -199,7 +201,7 @@ export function Navbar() {
                                         className="absolute top-full left-0 mt-2 w-[620px] max-w-[calc(100vw-2rem)] rounded-2xl border border-gray-100 bg-white p-4 shadow-glass-lg"
                                     >
                                         <div className="grid grid-cols-3 gap-2">
-                                            {PDF_TOOLS.slice(0, 12).map((tool) => (
+                                            {tools.slice(0, 12).map((tool) => (
                                                 <Link
                                                     key={tool.id}
                                                     href={tool.href}

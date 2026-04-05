@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getEnabledPublicToolIds } from "@/lib/public-tool-catalog";
 
 type PopularToolRow = {
   tool: string;
@@ -10,6 +11,7 @@ type PopularToolRow = {
 
 export async function GET() {
   try {
+    const enabledToolIds = new Set(await getEnabledPublicToolIds());
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const rows = await prisma.usageLog.groupBy({
       by: ["tool"],
@@ -20,10 +22,12 @@ export async function GET() {
     });
 
     return NextResponse.json({
-      tools: rows.map((row: PopularToolRow) => ({
-        tool: row.tool,
-        count: row._count._all,
-      })),
+      tools: rows
+        .filter((row: PopularToolRow) => enabledToolIds.has(row.tool))
+        .map((row: PopularToolRow) => ({
+          tool: row.tool,
+          count: row._count._all,
+        })),
     });
   } catch (error) {
     console.error("Failed to load popular tools:", error);

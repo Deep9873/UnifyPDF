@@ -19,13 +19,13 @@ import {
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import {
-    PDF_TOOLS,
     TESTIMONIALS,
     FAQ_ITEMS,
     PRICING_PLANS,
     CATEGORIES,
 } from "@/lib/constants";
 import { ToolCard } from "@/components/ui/tool-card";
+import { usePublicToolCatalog } from "@/components/providers/public-tool-catalog-provider";
 
 /* ───── Hero ───── */
 export function HeroSection() {
@@ -136,11 +136,12 @@ export function HeroSection() {
 /* ───── Feature Grid ───── */
 export function FeatureGrid() {
     const [activeCategory, setActiveCategory] = useState("all");
+    const { tools } = usePublicToolCatalog();
 
     const filteredTools =
         activeCategory === "all"
-            ? PDF_TOOLS
-            : PDF_TOOLS.filter((t) => t.category === activeCategory);
+            ? tools
+            : tools.filter((t) => t.category === activeCategory);
 
     return (
         <section id="features" className="py-24 bg-gray-50/50">

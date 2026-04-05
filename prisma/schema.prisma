@@ -276,6 +276,21 @@ model AuditLog {
   @@index([entity, entityId])
 }
 
+model ExternalApiCall {
+  id        String   @id @default(cuid())
+  provider  String
+  keyLabel  String
+  operation String
+  success   Boolean  @default(false)
+  errorCode String?
+  createdAt DateTime @default(now())
+
+  @@map("external_api_calls")
+  @@index([provider, keyLabel, createdAt])
+  @@index([createdAt])
+  @@index([operation, createdAt])
+}
+
 model IpBlacklist {
   id          String   @id @default(cuid())
   ipAddress   String   @unique

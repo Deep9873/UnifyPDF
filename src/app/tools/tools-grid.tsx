@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { PDF_TOOLS, CATEGORIES } from "@/lib/constants";
+import { CATEGORIES } from "@/lib/constants";
 import { ToolCard } from "@/components/ui/tool-card";
 import { cn, formatFileSize } from "@/lib/utils";
 import { useFileStore } from "@/lib/store";
 import { X, FileText, ChevronRight, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { usePublicToolCatalog } from "@/components/providers/public-tool-catalog-provider";
 
 export function ToolsGrid() {
     const [active, setActive] = useState("all");
@@ -15,6 +16,7 @@ export function ToolsGrid() {
     const [query, setQuery] = useState("");
     const [popularRank, setPopularRank] = useState<Map<string, number>>(new Map());
     const { files, clearFiles, removeFile } = useFileStore();
+    const { tools } = usePublicToolCatalog();
     const normalizedQuery = query.trim().toLowerCase();
 
     useEffect(() => {
@@ -63,7 +65,7 @@ export function ToolsGrid() {
     }, []);
 
     const filtered = useMemo(() => {
-        const ordered = [...PDF_TOOLS].sort((a, b) => {
+        const ordered = [...tools].sort((a, b) => {
             const ar = popularRank.has(a.id) ? popularRank.get(a.id)! : Number.MAX_SAFE_INTEGER;
             const br = popularRank.has(b.id) ? popularRank.get(b.id)! : Number.MAX_SAFE_INTEGER;
             if (ar !== br) return ar - br;
@@ -75,7 +77,7 @@ export function ToolsGrid() {
             const haystack = `${tool.name} ${tool.description} ${tool.id} ${tool.category}`.toLowerCase();
             return haystack.includes(normalizedQuery);
         });
-    }, [active, normalizedQuery, popularRank]);
+    }, [active, normalizedQuery, popularRank, tools]);
 
     return (
         <div className="space-y-12">

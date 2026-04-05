@@ -50,6 +50,20 @@ type OverviewResponse = {
     dailyRevenue: { day: string; revenueCents: number }[];
     toolDistribution: { tool: string; count: number }[];
   };
+  providerUsage: {
+    monthStart: string;
+    keys: Array<{
+      provider: string;
+      keyLabel: string;
+      totalCallsMonth: number;
+      successfulCallsMonth: number;
+      failedCallsMonth: number;
+      callsToday: number;
+      monthlyLimit: number | null;
+      remainingThisMonth: number | null;
+      lastUsedAt: string | null;
+    }>;
+  };
 };
 
 const pieColors = ["#432371", "#faae7b", "#8b5cf6", "#06b6d4", "#10b981", "#f43f5e", "#64748b"];
@@ -193,6 +207,56 @@ export default function AdminDashboardPage() {
           </BarChart>
         </ResponsiveContainer>
       </ChartCard>
+
+      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
+        <div className="mb-4">
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">External API Key Usage</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Exact per-key usage so we can see remaining monthly headroom before limits hit.
+          </p>
+        </div>
+
+        {loading || !data ? (
+          <div className="text-sm text-slate-500">Loading API usage...</div>
+        ) : data.providerUsage.keys.length === 0 ? (
+          <div className="text-sm text-slate-500">No external API usage recorded yet.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
+                  <th className="px-3 py-2">Provider</th>
+                  <th className="px-3 py-2">Key</th>
+                  <th className="px-3 py-2">Today</th>
+                  <th className="px-3 py-2">Month</th>
+                  <th className="px-3 py-2">Success</th>
+                  <th className="px-3 py-2">Failed</th>
+                  <th className="px-3 py-2">Limit</th>
+                  <th className="px-3 py-2">Remaining</th>
+                  <th className="px-3 py-2">Last Used</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-900">
+                {data.providerUsage.keys.map((item) => (
+                  <tr key={`${item.provider}:${item.keyLabel}`} className="text-slate-700 dark:text-slate-200">
+                    <td className="px-3 py-3 font-medium capitalize">{item.provider}</td>
+                    <td className="px-3 py-3 font-mono text-xs">{item.keyLabel}</td>
+                    <td className="px-3 py-3">{item.callsToday}</td>
+                    <td className="px-3 py-3">{item.totalCallsMonth}</td>
+                    <td className="px-3 py-3 text-emerald-600 dark:text-emerald-400">{item.successfulCallsMonth}</td>
+                    <td className="px-3 py-3 text-rose-600 dark:text-rose-400">{item.failedCallsMonth}</td>
+                    <td className="px-3 py-3">{item.monthlyLimit ?? "—"}</td>
+                    <td className="px-3 py-3 font-semibold">{item.remainingThisMonth ?? "—"}</td>
+                    <td className="px-3 py-3 text-xs text-slate-500">
+                      {item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString() : "Never"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -21,11 +21,11 @@ import {
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PDF_TOOLS } from "@/lib/constants";
 import { ToolCard } from "@/components/ui/tool-card";
 import { Footer } from "@/components/layout/footer";
 import siteLogo from "@/app/logo.png";
 import { useUserStore } from "@/lib/store";
+import { usePublicToolCatalog } from "@/components/providers/public-tool-catalog-provider";
 
 type DashboardOverview = {
   user: {
@@ -87,6 +87,7 @@ export default function DashboardPage() {
   const previousPlanRef = useRef<"FREE" | "PRO" | null>(null);
   const clearUser = useUserStore((s) => s.clearUser);
   const setUser = useUserStore((s) => s.setUser);
+  const { tools } = usePublicToolCatalog();
 
   const fetchOverview = async () => {
     setLoading(true);
@@ -220,7 +221,7 @@ export default function DashboardPage() {
 
   const dashboardTools = useMemo(() => {
     const normalized = toolSearch.trim().toLowerCase();
-    const sorted = [...PDF_TOOLS]
+    const sorted = [...tools]
       .sort((a, b) => {
         const ar = platformToolRank.has(a.id)
           ? platformToolRank.get(a.id)!
@@ -243,7 +244,7 @@ export default function DashboardPage() {
           .includes(normalized)
       )
       .slice(0, 12);
-  }, [platformToolRank, toolSearch]);
+  }, [platformToolRank, toolSearch, tools]);
 
   return (
     <div className="min-h-screen bg-gray-50 flex">

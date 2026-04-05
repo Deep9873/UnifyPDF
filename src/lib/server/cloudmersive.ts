@@ -1,3 +1,5 @@
+import { recordExternalApiCall } from "@/lib/server/external-api-usage";
+
 const CLOUDMERSIVE_BASE_URL = "https://api.cloudmersive.com";
 const CLOUDMERSIVE_STATE_KEY = "__unifypdf_cloudmersive_state__";
 
@@ -160,6 +162,8 @@ async function tryKey(
   pdfBuffer: Buffer,
   filename: string
 ): Promise<Buffer> {
+  const keyLabel = `cm-${apiKey.slice(-6)}`;
+  const operation = `pdf-to-${target}`;
   const formData = new FormData();
   const pdfBytes = new Uint8Array(pdfBuffer);
   formData.append("inputFile", new Blob([pdfBytes], { type: "application/pdf" }), filename);
@@ -182,28 +186,67 @@ async function tryKey(
 
     if (!response.ok) {
       const bodyText = await response.text().catch(() => "");
-      throw classifyFailure(response.status, bodyText);
+      const failure = classifyFailure(response.status, bodyText);
+      await recordExternalApiCall({
+        provider: "cloudmersive",
+        keyLabel,
+        operation,
+        success: false,
+        errorCode: failure.code,
+      });
+      throw failure;
     }
 
     const output = Buffer.from(await response.arrayBuffer());
     if (output.byteLength === 0) {
-      throw new CloudmersiveError(
+      const failure = new CloudmersiveError(
         "cloudmersive-empty-output",
         "cloudmersive-empty-output",
         { status: response.status }
       );
+      await recordExternalApiCall({
+        provider: "cloudmersive",
+        keyLabel,
+        operation,
+        success: false,
+        errorCode: failure.code,
+      });
+      throw failure;
     }
+
+    await recordExternalApiCall({
+      provider: "cloudmersive",
+      keyLabel,
+      operation,
+      success: true,
+    });
 
     return output;
   } catch (error) {
     if (error instanceof CloudmersiveError) throw error;
     if ((error as Error)?.name === "AbortError") {
-      throw new CloudmersiveError("cloudmersive-timeout", "cloudmersive-timeout");
+      const failure = new CloudmersiveError("cloudmersive-timeout", "cloudmersive-timeout");
+      await recordExternalApiCall({
+        provider: "cloudmersive",
+        keyLabel,
+        operation,
+        success: false,
+        errorCode: failure.code,
+      });
+      throw failure;
     }
-    throw new CloudmersiveError(
+    const failure = new CloudmersiveError(
       "cloudmersive-request-failed",
       error instanceof Error ? error.message : "cloudmersive-request-failed"
     );
+    await recordExternalApiCall({
+      provider: "cloudmersive",
+      keyLabel,
+      operation,
+      success: false,
+      errorCode: failure.code,
+    });
+    throw failure;
   } finally {
     clearTimeout(timeout);
   }

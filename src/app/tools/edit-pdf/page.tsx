@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, FileText, Save, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, FileText, ZoomIn, ZoomOut } from "lucide-react";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
@@ -241,6 +241,10 @@ export default function EditPdfPage() {
     return pageTextItems.find((i) => i.id === selectedItemId) || null;
   }, [pageTextItems, selectedItemId]);
 
+  const liveSelectedText = selectedItem
+    ? (edits[selectedItem.id]?.newText ?? draftText.trim()) || selectedItem.text
+    : "";
+
   useEffect(() => {
     if (!selectedItem) {
       setDraftText("");
@@ -249,20 +253,20 @@ export default function EditPdfPage() {
     setDraftText(edits[selectedItem.id]?.newText || selectedItem.text);
   }, [selectedItem, edits]);
 
-  const saveEdit = () => {
-    if (!selectedItem) return;
-    const next = draftText.trim();
-    if (!next) return;
-    setEdits((prev) => ({
-      ...prev,
-      [selectedItem.id]: {
-        ...selectedItem,
-        newText: next,
-      },
-    }));
-    window.setTimeout(() => {
-      scrollToSectionIfOutside(previewFocusRef.current, "start");
-    }, 120);
+  const upsertEdit = (item: EditableTextItem, nextText: string) => {
+    const normalized = nextText.trim();
+    setEdits((prev) => {
+      const copy = { ...prev };
+      if (!normalized || normalized === item.text) {
+        delete copy[item.id];
+        return copy;
+      }
+      copy[item.id] = {
+        ...item,
+        newText: normalized,
+      };
+      return copy;
+    });
   };
 
   const removeEdit = (id: string) => {
@@ -423,50 +427,78 @@ export default function EditPdfPage() {
                   <div
                     className="relative"
                     style={{
-                      width: canvasSize.width ? canvasSize.width * zoom : undefined,
+                      width: canvasSize.width ? Math.max(canvasSize.width * zoom, 320) : 320,
                       height: canvasSize.height ? canvasSize.height * zoom : undefined,
-                      minWidth: canvasSize.width ? Math.max(Math.min(canvasSize.width * zoom, canvasSize.width * 2.5), 320) : 320,
                     }}
                   >
-                    <canvas
-                      ref={canvasRef}
-                      className="block"
+                    <div
+                      className="absolute left-0 top-0 origin-top-left"
                       style={{
-                        width: canvasSize.width ? canvasSize.width * zoom : undefined,
-                        height: canvasSize.height ? canvasSize.height * zoom : undefined,
+                        width: canvasSize.width || undefined,
+                        height: canvasSize.height || undefined,
+                        transform: `scale(${zoom})`,
                       }}
-                    />
-                    <div className="pointer-events-none absolute inset-0">
-                    {pageTextItems.map((item) => {
-                      const edited = edits[item.id];
-                      const isSelected = item.id === selectedItemId;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedItemId(item.id);
-                            window.setTimeout(() => {
-                              scrollToSectionIfOutside(editPanelRef.current, "start");
-                            }, 80);
-                          }}
-                          className={`pointer-events-auto absolute rounded-sm border transition ${
-                            edited
-                              ? "border-emerald-500 bg-emerald-400/20"
-                              : isSelected
-                              ? "border-blue-500 bg-blue-300/20"
-                              : "border-transparent bg-transparent hover:border-blue-300 hover:bg-blue-200/15"
-                          }`}
-                          style={{
-                            left: `${item.nx * 100}%`,
-                            top: `${item.ny * 100}%`,
-                            width: `${item.nw * 100}%`,
-                            height: `${item.nh * 100}%`,
-                          }}
-                          aria-label={`Edit text: ${item.text}`}
-                        />
-                      );
-                    })}
+                    >
+                      <canvas
+                        ref={canvasRef}
+                        className="block"
+                        style={{
+                          width: canvasSize.width || undefined,
+                          height: canvasSize.height || undefined,
+                        }}
+                      />
+                      <div className="pointer-events-none absolute inset-0">
+                      {pageTextItems.map((item) => {
+                        const edited = edits[item.id];
+                        const isSelected = item.id === selectedItemId;
+                        const previewText =
+                          item.id === selectedItemId
+                            ? liveSelectedText || item.text
+                            : edited?.newText || item.text;
+                        return (
+                          <div key={item.id}>
+                            {edited || isSelected ? (
+                              <div
+                                className="pointer-events-none absolute overflow-hidden rounded-sm bg-white/95 px-0.5 leading-tight"
+                                style={{
+                                  left: `${item.nx * 100}%`,
+                                  top: `${item.ny * 100}%`,
+                                  width: `${item.nw * 100}%`,
+                                  height: `${item.nh * 100}%`,
+                                  color: `rgb(${Math.round(item.color.r * 255)}, ${Math.round(item.color.g * 255)}, ${Math.round(item.color.b * 255)})`,
+                                  fontSize: `${item.relFont * canvasSize.height}px`,
+                                }}
+                              >
+                                {previewText}
+                              </div>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedItemId(item.id);
+                                window.setTimeout(() => {
+                                  scrollToSectionIfOutside(editPanelRef.current, "start");
+                                }, 80);
+                              }}
+                              className={`pointer-events-auto absolute rounded-sm border transition ${
+                                edited
+                                  ? "border-emerald-500 bg-emerald-400/20"
+                                  : isSelected
+                                  ? "border-blue-500 bg-blue-300/20"
+                                  : "border-transparent bg-transparent hover:border-blue-300 hover:bg-blue-200/15"
+                              }`}
+                              style={{
+                                left: `${item.nx * 100}%`,
+                                top: `${item.ny * 100}%`,
+                                width: `${item.nw * 100}%`,
+                                height: `${item.nh * 100}%`,
+                              }}
+                              aria-label={`Edit text: ${item.text}`}
+                            />
+                          </div>
+                        );
+                      })}
+                      </div>
                     </div>
                   </div>
 
@@ -496,17 +528,19 @@ export default function EditPdfPage() {
                   </div>
                   <textarea
                     value={draftText}
-                    onChange={(e) => setDraftText(e.target.value)}
+                    onChange={(e) => {
+                      const nextText = e.target.value;
+                      setDraftText(nextText);
+                      if (selectedItem) {
+                        upsertEdit(selectedItem, nextText);
+                      }
+                    }}
                     rows={3}
                     className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-primary-400"
                   />
-                  <button
-                    onClick={saveEdit}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[linear-gradient(to_right,#432371,#faae7b)] px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    <Save className="h-4 w-4" />
-                    Save This Edit
-                  </button>
+                  <p className="text-xs text-gray-500">
+                    Changes appear live in the preview and stay queued for export automatically.
+                  </p>
                 </div>
               )}
             </div>

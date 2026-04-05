@@ -3,6 +3,17 @@ import { ProcessingStatus, SubscriptionStatus } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
+import { getProviderMonthlyLimit } from "@/lib/server/external-api-usage";
+
+type ProviderUsageRow = {
+  provider: string;
+  keyLabel: string;
+  totalcallsmonth: bigint;
+  successfulcallsmonth: bigint;
+  failedcallsmonth: bigint;
+  callstoday: bigint;
+  lastusedat: Date | null;
+};
 
 function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -33,6 +44,7 @@ export async function GET(req: NextRequest) {
       monthlyUserGrowth,
       dailyRevenue,
       toolDistribution,
+      providerUsage,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.user.count({
@@ -89,11 +101,47 @@ export async function GET(req: NextRequest) {
         ORDER BY count DESC
         LIMIT 10
       `,
+      prisma.$queryRaw<ProviderUsageRow[]>`
+        SELECT
+          "provider",
+          "keyLabel",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${monthStart})::bigint AS "totalCallsMonth",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${monthStart} AND "success" = true)::bigint AS "successfulCallsMonth",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${monthStart} AND "success" = false)::bigint AS "failedCallsMonth",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${today})::bigint AS "callsToday",
+          MAX("createdAt") AS "lastUsedAt"
+        FROM "external_api_calls"
+        GROUP BY "provider", "keyLabel"
+        ORDER BY "provider" ASC, "keyLabel" ASC
+      `,
     ]);
 
     const freeUsers = await prisma.user.count({ where: { plan: "FREE" } });
     const conversionRate = totalUsers === 0 ? 0 : (proSubscribers / totalUsers) * 100;
     const errorRate = totalProcessingCount === 0 ? 0 : (failedProcessingCount / totalProcessingCount) * 100;
+
+    const apiKeys = providerUsage
+      .map((row: ProviderUsageRow) => {
+        const limit = getProviderMonthlyLimit(row.provider);
+        const totalCallsMonth = Number(row.totalcallsmonth);
+        const successfulCallsMonth = Number(row.successfulcallsmonth);
+        const failedCallsMonth = Number(row.failedcallsmonth);
+        return {
+          provider: row.provider,
+          keyLabel: row.keyLabel,
+          totalCallsMonth,
+          successfulCallsMonth,
+          failedCallsMonth,
+          callsToday: Number(row.callstoday),
+          monthlyLimit: limit,
+          remainingThisMonth: limit === null ? null : Math.max(0, limit - totalCallsMonth),
+          lastUsedAt: row.lastusedat?.toISOString() || null,
+        };
+      })
+      .sort((a, b) => {
+        if (a.provider !== b.provider) return a.provider.localeCompare(b.provider);
+        return a.keyLabel.localeCompare(b.keyLabel);
+      });
 
     return NextResponse.json({
       stats: {
@@ -130,6 +178,10 @@ export async function GET(req: NextRequest) {
           tool: row.tool,
           count: Number(row.count),
         })),
+      },
+      providerUsage: {
+        monthStart: monthStart.toISOString(),
+        keys: apiKeys,
       },
       generatedAt: new Date().toISOString(),
     });

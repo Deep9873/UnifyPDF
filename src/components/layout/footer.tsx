@@ -3,31 +3,33 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Instagram, Heart } from "lucide-react";
-import { APP_NAME, PDF_TOOLS } from "@/lib/constants";
+import { APP_NAME } from "@/lib/constants";
 import siteLogo from "@/app/logo.png";
-
-const footerLinks = {
-    tools: PDF_TOOLS.slice(0, 6).map((t) => ({ label: t.name, href: t.href })),
-    company: [
-        { label: "About Us", href: "/about" },
-        { label: "Pricing", href: "/pricing" },
-        { label: "Blog", href: "/blog" },
-        { label: "Careers", href: "/careers" },
-        { label: "Contact", href: "/contact" },
-    ],
-    legal: [
-        { label: "Privacy Policy", href: "/privacy" },
-        { label: "Terms of Service", href: "/terms" },
-        { label: "Cookie Policy", href: "/cookie-policy" },
-    ],
-    support: [
-        { label: "Help Center", href: "/help-center" },
-        { label: "Status", href: "/status" },
-        { label: "Contact", href: "/contact" },
-    ],
-};
+import { usePublicToolCatalog } from "@/components/providers/public-tool-catalog-provider";
 
 export function Footer() {
+    const { tools } = usePublicToolCatalog();
+    const footerLinks = {
+        tools: tools.slice(0, 6).map((t) => ({ label: t.name, href: t.href })),
+        company: [
+            { label: "About Us", href: "/about" },
+            { label: "Pricing", href: "/pricing" },
+            { label: "Blog", href: "/blog" },
+            { label: "Careers", href: "/careers" },
+            { label: "Contact", href: "/contact" },
+        ],
+        legal: [
+            { label: "Privacy Policy", href: "/privacy" },
+            { label: "Terms of Service", href: "/terms" },
+            { label: "Cookie Policy", href: "/cookie-policy" },
+        ],
+        support: [
+            { label: "Help Center", href: "/help-center" },
+            { label: "Status", href: "/status" },
+            { label: "Contact", href: "/contact" },
+        ],
+    };
+
     return (
         <footer className="bg-gray-50 border-t border-gray-200">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">

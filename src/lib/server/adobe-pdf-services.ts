@@ -14,6 +14,7 @@ import {
   ServiceUsageError,
   SDKError,
 } from "@adobe/pdfservices-node-sdk";
+import { recordExternalApiCall } from "@/lib/server/external-api-usage";
 
 const ADOBE_STATE_KEY = "__unifypdf_adobe_pdf_services_state__";
 
@@ -22,6 +23,7 @@ export type AdobeExportTarget = "docx" | "pptx" | "xlsx";
 type AdobeCredential = {
   clientId: string;
   clientSecret: string;
+  keyLabel: string;
 };
 
 type AdobeState = {
@@ -75,13 +77,21 @@ function getCredentials(): AdobeCredential[] {
   const primaryId = process.env.ADOBE_PDF_SERVICES_CLIENT_ID?.trim();
   const primarySecret = process.env.ADOBE_PDF_SERVICES_CLIENT_SECRET?.trim();
   if (primaryId && primarySecret) {
-    pairs.push({ clientId: primaryId, clientSecret: primarySecret });
+    pairs.push({
+      clientId: primaryId,
+      clientSecret: primarySecret,
+      keyLabel: `adobe-1-${primaryId.slice(-6)}`,
+    });
   }
 
   const secondaryId = process.env.ADOBE_PDF_SERVICES_CLIENT_ID_2?.trim();
   const secondarySecret = process.env.ADOBE_PDF_SERVICES_CLIENT_SECRET_2?.trim();
   if (secondaryId && secondarySecret) {
-    pairs.push({ clientId: secondaryId, clientSecret: secondarySecret });
+    pairs.push({
+      clientId: secondaryId,
+      clientSecret: secondarySecret,
+      keyLabel: `adobe-2-${secondaryId.slice(-6)}`,
+    });
   }
 
   return pairs;
@@ -192,73 +202,112 @@ async function exportPdfWithCredential(
   target: AdobeExportTarget,
   pdfBuffer: Buffer
 ): Promise<Buffer> {
+  const operation = `pdf-to-${target}`;
   const credentials = new ServicePrincipalCredentials(credential);
   const pdfServices = new PDFServices({ credentials });
-  const inputAsset = await pdfServices.upload({
-    readStream: Readable.from(pdfBuffer),
-    mimeType: MimeType.PDF,
-  });
+  try {
+    const inputAsset = await pdfServices.upload({
+      readStream: Readable.from(pdfBuffer),
+      mimeType: MimeType.PDF,
+    });
 
-  const params = new ExportPDFParams({
-    targetFormat: mapTarget(target),
-  });
+    const params = new ExportPDFParams({
+      targetFormat: mapTarget(target),
+    });
 
-  const job = new ExportPDFJob({ inputAsset, params });
-  const pollingURL = await pdfServices.submit({ job });
-  const result = await pdfServices.getJobResult({
-    pollingURL,
-    resultType: ExportPDFResult,
-  });
-  const asset = result.result?.asset;
-  if (!asset) {
-    throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
+    const job = new ExportPDFJob({ inputAsset, params });
+    const pollingURL = await pdfServices.submit({ job });
+    const result = await pdfServices.getJobResult({
+      pollingURL,
+      resultType: ExportPDFResult,
+    });
+    const asset = result.result?.asset;
+    if (!asset) {
+      throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
+    }
+    const streamAsset = await pdfServices.getContent({ asset });
+    const output = await streamToBuffer(streamAsset.readStream);
+
+    if (!output.byteLength) {
+      throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
+    }
+
+    await recordExternalApiCall({
+      provider: "adobe",
+      keyLabel: credential.keyLabel,
+      operation,
+      success: true,
+    });
+
+    return output;
+  } catch (error) {
+    const failure = error instanceof AdobePdfServicesError ? error : classifyAdobeError(error);
+    await recordExternalApiCall({
+      provider: "adobe",
+      keyLabel: credential.keyLabel,
+      operation,
+      success: false,
+      errorCode: failure.code,
+    });
+    throw failure;
   }
-  const streamAsset = await pdfServices.getContent({ asset });
-  const output = await streamToBuffer(streamAsset.readStream);
-
-  if (!output.byteLength) {
-    throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
-  }
-
-  return output;
 }
 
 async function htmlToPdfWithCredential(
   credential: AdobeCredential,
   params: { url?: string; html?: string; baseUrl?: string }
 ): Promise<Buffer> {
+  const operation = params.url ? "html-url-to-pdf" : "html-markup-to-pdf";
   const credentials = new ServicePrincipalCredentials(credential);
   const pdfServices = new PDFServices({ credentials });
+  try {
+    let job: HTMLToPDFJob;
+    if (params.url) {
+      job = new HTMLToPDFJob({ inputURL: params.url });
+    } else {
+      const archiveBuffer = await buildHtmlArchive(params.html || "", params.baseUrl);
+      const inputAsset = await pdfServices.upload({
+        readStream: Readable.from(archiveBuffer),
+        mimeType: MimeType.ZIP,
+      });
+      job = new HTMLToPDFJob({ inputAsset });
+    }
 
-  let job: HTMLToPDFJob;
-  if (params.url) {
-    job = new HTMLToPDFJob({ inputURL: params.url });
-  } else {
-    const archiveBuffer = await buildHtmlArchive(params.html || "", params.baseUrl);
-    const inputAsset = await pdfServices.upload({
-      readStream: Readable.from(archiveBuffer),
-      mimeType: MimeType.ZIP,
+    const pollingURL = await pdfServices.submit({ job });
+    const result = await pdfServices.getJobResult({
+      pollingURL,
+      resultType: HTMLToPDFResult,
     });
-    job = new HTMLToPDFJob({ inputAsset });
-  }
+    const asset = result.result?.asset;
+    if (!asset) {
+      throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
+    }
+    const streamAsset = await pdfServices.getContent({ asset });
+    const output = await streamToBuffer(streamAsset.readStream);
 
-  const pollingURL = await pdfServices.submit({ job });
-  const result = await pdfServices.getJobResult({
-    pollingURL,
-    resultType: HTMLToPDFResult,
-  });
-  const asset = result.result?.asset;
-  if (!asset) {
-    throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
-  }
-  const streamAsset = await pdfServices.getContent({ asset });
-  const output = await streamToBuffer(streamAsset.readStream);
+    if (!output.byteLength) {
+      throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
+    }
 
-  if (!output.byteLength) {
-    throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
-  }
+    await recordExternalApiCall({
+      provider: "adobe",
+      keyLabel: credential.keyLabel,
+      operation,
+      success: true,
+    });
 
-  return output;
+    return output;
+  } catch (error) {
+    const failure = error instanceof AdobePdfServicesError ? error : classifyAdobeError(error);
+    await recordExternalApiCall({
+      provider: "adobe",
+      keyLabel: credential.keyLabel,
+      operation,
+      success: false,
+      errorCode: failure.code,
+    });
+    throw failure;
+  }
 }
 
 async function tryCredentialRotation<T>(

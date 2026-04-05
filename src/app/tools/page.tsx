@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { ToolsGrid } from "./tools-grid";
-import { PDF_TOOLS } from "@/lib/constants";
 import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
+import { getEnabledPublicToolIds } from "@/lib/public-tool-catalog";
 
 export async function generateMetadata(): Promise<Metadata> {
+    const enabledToolIds = await getEnabledPublicToolIds();
     return buildMetadataWithOverrides({
         title: "All PDF Tools - UnifyPDF",
-        description: `Browse all ${PDF_TOOLS.length}+ free online PDF tools. Merge, split, compress, convert, secure, edit, and CAD-ready workflows.`,
+        description: `Browse all ${enabledToolIds.length}+ free online PDF tools. Merge, split, compress, convert, secure, edit, and CAD-ready workflows.`,
         path: "/tools",
     });
 }
