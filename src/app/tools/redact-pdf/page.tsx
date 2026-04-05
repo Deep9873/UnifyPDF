@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Shield, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Shield, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { PDFDocument } from "pdf-lib";
 import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
@@ -75,6 +75,8 @@ export default function RedactPdfPage() {
   const [rects, setRects] = useState<RedactionRect[]>([]);
   const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
   const [dragCurrent, setDragCurrent] = useState<{ x: number; y: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
 
   const file = files[activeIndex]?.file || null;
   const outputName = useMemo(() => {
@@ -89,6 +91,8 @@ export default function RedactPdfPage() {
     setRects([]);
     setDragStart(null);
     setDragCurrent(null);
+    setZoom(1);
+    setCanvasSize({ width: 0, height: 0 });
   }, [file]);
 
   useEffect(() => {
@@ -150,6 +154,10 @@ export default function RedactPdfPage() {
 
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
+        setCanvasSize({
+          width: Math.ceil(viewport.width),
+          height: Math.ceil(viewport.height),
+        });
         await page.render({ canvasContext: ctx, viewport }).promise;
       } catch (error) {
         if (!mounted) return;
@@ -301,8 +309,8 @@ export default function RedactPdfPage() {
       color="text-rose-600"
       bgColor="bg-rose-50"
     >
-      <div className="grid grid-cols-1 xl:grid-cols-[1.2fr_0.8fr] gap-8">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1.2fr_0.8fr]">
+        <div className="min-w-0 space-y-4">
           <FileUploadZone
             multiple={false}
             maxFiles={1}
@@ -312,9 +320,26 @@ export default function RedactPdfPage() {
 
           {file && (
             <div ref={previewFocusRef} className="rounded-2xl border border-gray-200 bg-white p-4">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm font-semibold text-gray-800">Redaction Canvas</div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                  <button
+                    onClick={() => setZoom((value) => Math.max(0.7, Number((value - 0.15).toFixed(2))))}
+                    className="rounded-lg border border-gray-200 bg-white p-1.5"
+                    aria-label="Zoom out"
+                  >
+                    <ZoomOut className="h-4 w-4" />
+                  </button>
+                  <span className="min-w-[56px] text-center text-xs font-medium text-gray-600">
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <button
+                    onClick={() => setZoom((value) => Math.min(2.5, Number((value + 0.15).toFixed(2))))}
+                    className="rounded-lg border border-gray-200 bg-white p-1.5"
+                    aria-label="Zoom in"
+                  >
+                    <ZoomIn className="h-4 w-4" />
+                  </button>
                   <button
                     onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
                     disabled={pageNumber <= 1}
@@ -340,54 +365,70 @@ export default function RedactPdfPage() {
                   {previewError}
                 </div>
               ) : (
-                <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
-                  <canvas ref={canvasRef} className="w-full h-auto" />
-
+                <div className="relative max-w-full overflow-auto rounded-xl border border-gray-200 bg-gray-50" style={{ maxHeight: "75vh" }}>
                   <div
-                    ref={layerRef}
-                    className="absolute inset-0 cursor-crosshair"
-                    onPointerDown={handlePointerDown}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={handlePointerUp}
-                    onPointerCancel={handlePointerUp}
-                    onPointerLeave={handlePointerUp}
-                    style={{ touchAction: "none" }}
+                    className="relative"
+                    style={{
+                      width: canvasSize.width ? canvasSize.width * zoom : undefined,
+                      height: canvasSize.height ? canvasSize.height * zoom : undefined,
+                      minWidth: canvasSize.width ? Math.max(Math.min(canvasSize.width * zoom, canvasSize.width * 2.5), 320) : 320,
+                    }}
                   >
-                    {activeRects.map((rect) => (
-                      <div
-                        key={rect.id}
-                        className="absolute border border-red-600 bg-black/70"
-                        style={{
-                          left: `${rect.nx * 100}%`,
-                          top: `${rect.ny * 100}%`,
-                          width: `${rect.nw * 100}%`,
-                          height: `${rect.nh * 100}%`,
-                        }}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeRect(rect.id);
-                          }}
-                          className="absolute -right-2 -top-2 rounded-full bg-white p-1 text-red-600 shadow"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
+                    <canvas
+                      ref={canvasRef}
+                      className="block"
+                      style={{
+                        width: canvasSize.width ? canvasSize.width * zoom : undefined,
+                        height: canvasSize.height ? canvasSize.height * zoom : undefined,
+                      }}
+                    />
 
-                    {draftRect && (
-                      <div
-                        className="absolute border border-red-500 bg-red-500/20"
-                        style={{
-                          left: `${draftRect.x * 100}%`,
-                          top: `${draftRect.y * 100}%`,
-                          width: `${draftRect.w * 100}%`,
-                          height: `${draftRect.h * 100}%`,
-                        }}
-                      />
-                    )}
+                    <div
+                      ref={layerRef}
+                      className="absolute inset-0 cursor-crosshair"
+                      onPointerDown={handlePointerDown}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={handlePointerUp}
+                      onPointerCancel={handlePointerUp}
+                      onPointerLeave={handlePointerUp}
+                      style={{ touchAction: "none" }}
+                    >
+                      {activeRects.map((rect) => (
+                        <div
+                          key={rect.id}
+                          className="absolute border border-red-600 bg-black/70"
+                          style={{
+                            left: `${rect.nx * 100}%`,
+                            top: `${rect.ny * 100}%`,
+                            width: `${rect.nw * 100}%`,
+                            height: `${rect.nh * 100}%`,
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeRect(rect.id);
+                            }}
+                            className="absolute -right-2 -top-2 rounded-full bg-white p-1 text-red-600 shadow"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+
+                      {draftRect && (
+                        <div
+                          className="absolute border border-red-500 bg-red-500/20"
+                          style={{
+                            left: `${draftRect.x * 100}%`,
+                            top: `${draftRect.y * 100}%`,
+                            width: `${draftRect.w * 100}%`,
+                            height: `${draftRect.h * 100}%`,
+                          }}
+                        />
+                      )}
+                    </div>
                   </div>
 
                   {loadingPreview && (
@@ -401,7 +442,7 @@ export default function RedactPdfPage() {
           )}
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="rounded-2xl border border-gray-200 bg-white p-4">
             <p className="text-sm font-semibold text-gray-800 mb-2">Redaction Controls</p>
             <div className="flex flex-wrap gap-2">

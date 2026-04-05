@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
+import { adminJsonHeaders } from "@/lib/admin/client";
 
 type ErrorRow = {
   id: string;
@@ -22,6 +23,8 @@ export default function AdminErrorsPage() {
   const [rows, setRows] = useState<ErrorRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -54,6 +57,53 @@ export default function AdminErrorsPage() {
     };
   }, []);
 
+  const loadRows = async () => {
+    const res = await fetch("/api/admin/errors?take=100", {
+      cache: "no-store",
+      credentials: "include",
+    });
+    const json = (await res.json().catch(() => null)) as { errors?: ErrorRow[]; error?: string } | null;
+    if (!res.ok) throw new Error(json?.error || "Failed to fetch tool errors.");
+    setRows(json?.errors || []);
+    setError(null);
+  };
+
+  const deleteRow = async (id: string) => {
+    try {
+      setDeletingId(id);
+      const res = await fetch(`/api/admin/errors/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+        headers: adminJsonHeaders(),
+      });
+      const json = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) throw new Error(json?.error || "Failed to delete error.");
+      setRows((prev) => prev.filter((row) => row.id !== id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete error.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const deleteAll = async () => {
+    try {
+      setDeletingAll(true);
+      const res = await fetch("/api/admin/errors?all=1", {
+        method: "DELETE",
+        credentials: "include",
+        headers: adminJsonHeaders(),
+      });
+      const json = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) throw new Error(json?.error || "Failed to clear errors.");
+      setRows([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to clear errors.");
+    } finally {
+      setDeletingAll(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
@@ -66,11 +116,19 @@ export default function AdminErrorsPage() {
             </p>
           </div>
           <button
-            onClick={() => window.location.reload()}
+            onClick={() => void loadRows()}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
           >
             <RefreshCw className="h-4 w-4" />
             Refresh
+          </button>
+          <button
+            onClick={() => void deleteAll()}
+            disabled={rows.length === 0 || deletingAll}
+            className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-3 py-2 text-sm font-medium text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" />
+            {deletingAll ? "Deleting..." : "Delete All"}
           </button>
         </div>
       </div>
@@ -117,6 +175,17 @@ export default function AdminErrorsPage() {
                   </span>
                 </div>
 
+                <div className="mt-3 flex justify-end">
+                  <button
+                    onClick={() => void deleteRow(row.id)}
+                    disabled={deletingId === row.id}
+                    className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {deletingId === row.id ? "Deleting..." : "Delete"}
+                  </button>
+                </div>
+
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   <div className="space-y-2 text-sm">
                     <p><span className="font-semibold">Error:</span> {String(meta.errorMessage || "Unknown error")}</p>
@@ -139,4 +208,3 @@ export default function AdminErrorsPage() {
     </div>
   );
 }
-

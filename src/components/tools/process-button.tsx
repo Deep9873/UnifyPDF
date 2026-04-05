@@ -52,6 +52,12 @@ interface ProcessButtonProps {
 }
 
 const CLIENT_PROCESS_TIMEOUT_MS = 10 * 60 * 1000;
+const DEFAULT_PROCESSING_STAGES = [
+    "Uploading file...",
+    "Preparing conversion...",
+    "Converting...",
+    "Finalizing download...",
+];
 
 export function ProcessButton({
     onProcess,
@@ -79,6 +85,7 @@ export function ProcessButton({
     }>(null);
     const [priorityEnabled, setPriorityEnabled] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [processingStage, setProcessingStage] = useState(processingLabel);
 
     const tool = useMemo(
         () => pathname.split("/").filter(Boolean).slice(-1)[0] || "unknown",
@@ -96,6 +103,27 @@ export function ProcessButton({
     useEffect(() => {
         setResultName(outputFilename);
     }, [outputFilename]);
+
+    useEffect(() => {
+        if (status !== "processing") {
+            setProcessingStage(processingLabel);
+            return;
+        }
+
+        const stages =
+            processingLabel && processingLabel !== "Processing..."
+                ? [...DEFAULT_PROCESSING_STAGES.slice(0, 3), processingLabel]
+                : DEFAULT_PROCESSING_STAGES;
+
+        setProcessingStage(stages[0]);
+        let index = 0;
+        const timer = window.setInterval(() => {
+            index = Math.min(index + 1, stages.length - 1);
+            setProcessingStage(stages[index]);
+        }, 2200);
+
+        return () => window.clearInterval(timer);
+    }, [processingLabel, status]);
 
     useEffect(() => {
         if (!hasSignedInAccess && priorityEnabled) {
@@ -585,7 +613,7 @@ export function ProcessButton({
                         className="w-full sm:flex-1 flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl text-sm font-semibold bg-brand-primary/80 text-white cursor-wait"
                     >
                         <Loader2 className="w-5 h-5 animate-spin" />
-                        {processingLabel}
+                        {processingStage}
                     </button>
                 )}
 
@@ -669,7 +697,7 @@ export function ProcessButton({
                         className="w-full flex items-center justify-center gap-2 rounded-2xl bg-brand-primary/85 px-4 py-3 text-sm font-semibold text-white shadow-xl"
                     >
                         <Loader2 className="h-5 w-5 animate-spin" />
-                        {processingLabel}
+                        {processingStage}
                     </button>
                 )}
 

@@ -182,7 +182,7 @@ export default function EditPdfPage() {
           };
         };
 
-        for (const t of text.items as Array<any>) {
+        for (const [index, t] of (text.items as Array<any>).entries()) {
           const raw = String(t.str || "");
           if (!raw.trim()) continue;
 
@@ -200,6 +200,7 @@ export default function EditPdfPage() {
           const relFont = Math.max(0.004, Math.min(0.08, fontHeight / viewport.height));
           const id = [
             pageNumber,
+            index,
             Math.round(nx * 100000),
             Math.round(ny * 100000),
             Math.round(nw * 100000),
@@ -351,8 +352,8 @@ export default function EditPdfPage() {
       color="text-indigo-600"
       bgColor="bg-indigo-50"
     >
-      <div className="grid grid-cols-1 xl:grid-cols-[1.2fr_0.8fr] gap-8">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1.2fr_0.8fr]">
+        <div className="min-w-0 space-y-4">
           <FileUploadZone
             multiple={false}
             maxFiles={1}
@@ -362,9 +363,9 @@ export default function EditPdfPage() {
 
           {file && (
             <div ref={previewFocusRef} className="rounded-2xl border border-gray-200 bg-white p-4">
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm font-semibold text-gray-800">Interactive Editor</div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                   <button
                     onClick={() => setZoom((value) => Math.max(0.7, Number((value - 0.15).toFixed(2))))}
                     className="rounded-lg border border-gray-200 bg-white p-1.5"
@@ -416,15 +417,15 @@ export default function EditPdfPage() {
               ) : (
                 <div
                   ref={previewScrollRef}
-                  className="relative overflow-auto rounded-xl border border-gray-200 bg-gray-50"
+                  className="relative max-w-full overflow-auto rounded-xl border border-gray-200 bg-gray-50"
                   style={{ maxHeight: "75vh" }}
                 >
                   <div
-                    className="relative inline-block"
+                    className="relative"
                     style={{
                       width: canvasSize.width ? canvasSize.width * zoom : undefined,
                       height: canvasSize.height ? canvasSize.height * zoom : undefined,
-                      minWidth: canvasSize.width ? Math.max(canvasSize.width * zoom, 320) : 320,
+                      minWidth: canvasSize.width ? Math.max(Math.min(canvasSize.width * zoom, canvasSize.width * 2.5), 320) : 320,
                     }}
                   >
                     <canvas
@@ -480,7 +481,7 @@ export default function EditPdfPage() {
           )}
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {file ? (
             <div ref={editPanelRef} className="rounded-2xl border border-gray-200 bg-white p-4">
               <p className="text-sm font-semibold text-gray-800 mb-2">Selected Text</p>

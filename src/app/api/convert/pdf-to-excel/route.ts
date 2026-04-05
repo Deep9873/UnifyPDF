@@ -16,6 +16,9 @@ import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 import { extractPdfTextPages } from "@/lib/server/pdf-text";
 import { logToolFailure } from "@/lib/server/tool-failure-log";
+import { CloudmersiveError, convertPdfWithCloudmersive } from "@/lib/server/cloudmersive";
+import { AdobePdfServicesError, exportPdfWithAdobe } from "@/lib/server/adobe-pdf-services";
+import { getPdfExportProviderOrder } from "@/lib/server/pdf-export-provider";
 
 export const runtime = "nodejs";
 
@@ -77,6 +80,8 @@ export async function POST(req: NextRequest) {
 
   const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "unifypdf-pdf-xlsx-"));
   let requestFile: File | null = null;
+  let cloudmersiveFailureCode: string | null = null;
+  let adobeFailureCode: string | null = null;
 
   try {
     const formData = await req.formData();
@@ -114,7 +119,7 @@ export async function POST(req: NextRequest) {
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
     const outputPath = path.join(tempRoot, `${baseName}.xlsx`);
     const inputBuffer = Buffer.from(await file.arrayBuffer());
-    const cacheKey = buildProcessingCacheKey("pdf-to-excel:v2", inputBuffer);
+    const cacheKey = buildProcessingCacheKey("pdf-to-excel:v3", inputBuffer);
     const cachedXlsx = await readProcessingCache(cacheKey);
     if (cachedXlsx) {
       return new NextResponse(cachedXlsx as unknown as BodyInit, {
@@ -125,6 +130,7 @@ export async function POST(req: NextRequest) {
           "Content-Disposition": `attachment; filename="${baseName}.xlsx"`,
           "Cache-Control": "no-store",
           "X-Processing-Cache": "hit",
+          "X-Conversion-Provider": "cache",
         },
       });
     }
@@ -132,13 +138,52 @@ export async function POST(req: NextRequest) {
     await fs.writeFile(inputPath, inputBuffer);
 
     let buffer: Buffer | null = null;
-    let usedFallback = false;
+    let provider: "cloudmersive" | "adobe" | "libreoffice" | "text-recovery" = "libreoffice";
+    let fallbackMode = "none";
     try {
       await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
+        const providerOrder = getPdfExportProviderOrder(inputBuffer);
+
+        for (const candidate of providerOrder) {
+          if (candidate === "cloudmersive") {
+            try {
+              buffer = await convertPdfWithCloudmersive("xlsx", inputBuffer, `${baseName}.pdf`);
+              provider = "cloudmersive";
+              return;
+            } catch (error) {
+              if (error instanceof CloudmersiveError) {
+                cloudmersiveFailureCode = error.code;
+                fallbackMode = "cloudmersive-to-adobe";
+                continue;
+              }
+              throw error;
+            }
+          }
+
+          try {
+            buffer = await exportPdfWithAdobe("xlsx", inputBuffer);
+            provider = "adobe";
+            fallbackMode = cloudmersiveFailureCode ? "cloudmersive-to-adobe" : "none";
+            return;
+          } catch (error) {
+            if (error instanceof AdobePdfServicesError) {
+              adobeFailureCode = error.code;
+              fallbackMode = cloudmersiveFailureCode
+                ? "cloudmersive-to-adobe-to-libreoffice"
+                : "adobe-to-libreoffice";
+              continue;
+            }
+            throw error;
+          }
+        }
+
         await convertPdfToXlsx(inputPath, tempRoot);
+        provider = "libreoffice";
       });
 
-      buffer = await fs.readFile(outputPath).catch(() => null);
+      if (!buffer) {
+        buffer = await fs.readFile(outputPath).catch(() => null);
+      }
       if (!buffer) {
         throw new Error("NO_OUTPUT_FILE");
       }
@@ -148,7 +193,8 @@ export async function POST(req: NextRequest) {
         throw error;
       }
       buffer = await buildFallbackWorkbook(inputBuffer);
-      usedFallback = true;
+      provider = "text-recovery";
+      fallbackMode = "text-recovery";
     }
 
     if (!buffer) {
@@ -164,7 +210,8 @@ export async function POST(req: NextRequest) {
         "Content-Disposition": `attachment; filename="${baseName}.xlsx"`,
         "Cache-Control": "no-store",
         "X-Processing-Cache": "miss",
-        "X-Conversion-Fallback": usedFallback ? "text-recovery" : "none",
+        "X-Conversion-Provider": provider,
+        "X-Conversion-Fallback": fallbackMode,
       },
     });
   } catch (error) {
@@ -177,6 +224,10 @@ export async function POST(req: NextRequest) {
       errorMessage: detail,
       fileName: requestFile?.name || null,
       fileSize: requestFile?.size || null,
+      metadata:
+        cloudmersiveFailureCode || adobeFailureCode
+          ? { cloudmersiveFailureCode, adobeFailureCode }
+          : null,
       ipAddress:
         req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
         req.headers.get("x-real-ip") ||

@@ -7,82 +7,8 @@ import { ProcessButton } from "@/components/tools/process-button";
 import { getApiErrorMessage } from "@/lib/client/api-error";
 import { fetchWithRetry } from "@/lib/client/fetch-with-retry";
 import { cn } from "@/lib/utils";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
 
 type InputMode = "url" | "code" | "file";
-
-function rewriteRelativeUrl(value: string, baseUrl: string): string {
-    if (!value) return value;
-    const trimmed = value.trim();
-    if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("data:")) {
-        return value;
-    }
-    if (/^javascript:/i.test(trimmed)) {
-        return "";
-    }
-    try {
-        return new URL(trimmed, baseUrl).toString();
-    } catch {
-        return value;
-    }
-}
-
-function sanitizeFetchedHtml(rawHtml: string, baseUrl: string): string {
-    const doc = new DOMParser().parseFromString(rawHtml, "text/html");
-
-    doc.querySelectorAll("script, noscript, iframe, object, embed, portal").forEach((el) => el.remove());
-
-    const allElements = Array.from(doc.body.querySelectorAll("*"));
-    allElements.forEach((el) => {
-        for (const attr of Array.from(el.attributes)) {
-            const name = attr.name.toLowerCase();
-            const value = attr.value;
-
-            if (name.startsWith("on")) {
-                el.removeAttribute(attr.name);
-                continue;
-            }
-
-            if (name === "href" || name === "src" || name === "poster") {
-                const rewritten = rewriteRelativeUrl(value, baseUrl);
-                if (rewritten) {
-                    el.setAttribute(attr.name, rewritten);
-                } else {
-                    el.removeAttribute(attr.name);
-                }
-                continue;
-            }
-
-            if (name === "srcset") {
-                const rewrittenSet = value
-                    .split(",")
-                    .map((item) => item.trim())
-                    .filter(Boolean)
-                    .map((item) => {
-                        const [u, descriptor] = item.split(/\s+/, 2);
-                        const absolute = rewriteRelativeUrl(u, baseUrl);
-                        return absolute ? `${absolute}${descriptor ? ` ${descriptor}` : ""}` : "";
-                    })
-                    .filter(Boolean)
-                    .join(", ");
-                if (rewrittenSet) {
-                    el.setAttribute(attr.name, rewrittenSet);
-                } else {
-                    el.removeAttribute(attr.name);
-                }
-                continue;
-            }
-        }
-
-        const style = el.getAttribute("style");
-        if (style && /position\s*:\s*(fixed|sticky)/i.test(style)) {
-            el.setAttribute("style", style.replace(/position\s*:\s*(fixed|sticky)/gi, "position: static"));
-        }
-    });
-
-    return doc.body.innerHTML;
-}
 
 export default function HtmlToPdfPage() {
     const [mode, setMode] = useState<InputMode>("code");
@@ -109,92 +35,40 @@ export default function HtmlToPdfPage() {
     const handleConvert = async (): Promise<Blob | null> => {
         setIsProcessing(true);
         setUiError(null);
-        const containerId = "capture-box-" + Date.now();
         try {
-            // Create a hidden container to render HTML
-            const container = document.createElement("div");
-            container.id = containerId;
-            container.style.position = "fixed";
-            container.style.left = "-10000px";
-            container.style.top = "-10000px";
-            container.style.width = "1024px";
-            container.style.backgroundColor = "white";
-            container.style.overflow = "hidden";
-            container.style.isolation = "isolate";
-            // Force a containing block so fixed/sticky elements from fetched pages
-            // stay inside the offscreen capture area instead of leaking into app UI.
-            container.style.transform = "translateZ(0)";
-            container.style.zIndex = "-9999";
-
             if (mode === "url") {
-                try {
-                    const response = await fetchWithRetry("/api/tools/fetch-html", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ url }),
-                    });
+                const response = await fetchWithRetry("/api/tools/html-to-pdf", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ url }),
+                });
 
-                    if (!response.ok) {
-                        throw new Error(await getApiErrorMessage(response, "Could not fetch website content"));
-                    }
-
-                    const data = (await response.json()) as { html?: string; finalUrl?: string };
-                    if (!data.html) throw new Error("Could not fetch website content");
-
-                    const effectiveUrl = data.finalUrl || url;
-                    const safeHtml = sanitizeFetchedHtml(data.html, effectiveUrl);
-                    container.innerHTML = `
-                        <div style="padding: 0; background: #fff;">
-                            ${safeHtml}
-                        </div>
-                    `;
-                    document.body.appendChild(container);
-
-                    const images = container.getElementsByTagName("img");
-                    const imagePromises = Array.from(images).map(img => {
-                        if (img.complete) return Promise.resolve();
-                        return new Promise(resolve => { img.onload = resolve; img.onerror = resolve; });
-                    });
-                    // Race with timeout to prevent hang
-                    await Promise.race([Promise.all(imagePromises), new Promise(r => setTimeout(r, 8000))]);
-                } catch (err) {
-                    throw new Error(
-                        err instanceof Error
-                            ? err.message
-                            : "Target website blocks discovery. Use Code or File mode."
-                    );
+                if (!response.ok) {
+                    throw new Error(await getApiErrorMessage(response, "Could not convert this website"));
                 }
-            } else if (mode === "file") {
-                container.innerHTML = `<div style="padding: 40px">${uploadedHtml}</div>`;
-                document.body.appendChild(container);
-            } else {
-                container.innerHTML = `<div style="padding: 40px">${htmlCode}</div>`;
-                document.body.appendChild(container);
+
+                const blob = await response.blob();
+                setIsProcessing(false);
+                return blob;
             }
 
-            const canvas = await html2canvas(container, {
-                useCORS: true,
-                scale: 1.5,
-                logging: false,
-                windowWidth: 1024,
+            const form = new FormData();
+            form.append("mode", mode);
+            form.append("html", mode === "file" ? uploadedHtml : htmlCode);
+            const response = await fetchWithRetry("/api/tools/html-to-pdf", {
+                method: "POST",
+                body: form,
             });
 
-            const imgData = canvas.toDataURL("image/png");
-            const pdf = new jsPDF("p", "pt", "a4");
-            const imgProps = pdf.getImageProperties(imgData);
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+            if (!response.ok) {
+                throw new Error(await getApiErrorMessage(response, "Could not convert this HTML"));
+            }
 
-            pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-
-            const blob = pdf.output("blob");
-            document.body.removeChild(container);
+            const blob = await response.blob();
             setIsProcessing(false);
             return blob;
         } catch (error: any) {
             console.error("HTML to PDF failed:", error);
-            const el = document.getElementById(containerId);
-            if (el) document.body.removeChild(el);
             setIsProcessing(false);
             setUiError(error?.message || "Conversion failed.");
             return null;
@@ -283,7 +157,7 @@ export default function HtmlToPdfPage() {
                                     </div>
                                     <div>
                                         <p className="text-sm font-bold text-gray-700">Choose .html file to upload</p>
-                                        <p className="text-xs text-gray-400 mt-1">Files are processed entirely in browser</p>
+                                        <p className="text-xs text-gray-400 mt-1">Files are converted securely on the server</p>
                                     </div>
                                 </label>
                                 {uploadedHtml && (
@@ -316,13 +190,13 @@ export default function HtmlToPdfPage() {
                     <div className="p-6 rounded-2xl bg-orange-50/50 border border-orange-100/50">
                         <h4 className="text-[11px] font-black uppercase text-brand-primary mb-2">High Quality Capture</h4>
                         <p className="text-xs text-gray-500 leading-relaxed font-medium">
-                            We use hardware-accelerated rendering to capture styling, images, and custom fonts.
+                            URL mode uses a server-side document renderer for more reliable website capture.
                         </p>
                     </div>
                     <div className="p-6 rounded-2xl bg-orange-50/50 border border-orange-100/50">
                         <h4 className="text-[11px] font-black uppercase text-brand-primary mb-2">Privacy Guaranteed</h4>
                         <p className="text-xs text-gray-500 leading-relaxed font-medium">
-                            The conversion process stays 100% in your browser. Your data is never uploaded.
+                            HTML content is processed only for conversion and is not stored after the request finishes.
                         </p>
                     </div>
                 </div>

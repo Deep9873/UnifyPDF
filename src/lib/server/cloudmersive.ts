@@ -1,7 +1,9 @@
 const CLOUDMERSIVE_BASE_URL = "https://api.cloudmersive.com";
 const CLOUDMERSIVE_STATE_KEY = "__unifypdf_cloudmersive_state__";
 
-export type CloudmersiveTarget = "docx" | "pptx";
+export const CLOUDMERSIVE_MAX_PDF_BYTES = Math.floor(3.5 * 1024 * 1024);
+
+export type CloudmersiveTarget = "docx" | "pptx" | "xlsx";
 
 type CloudmersiveState = {
   queue: Promise<void>;
@@ -16,6 +18,7 @@ export class CloudmersiveError extends Error {
     | "cloudmersive-rate-limited"
     | "cloudmersive-quota-exhausted"
     | "cloudmersive-auth-failed"
+    | "cloudmersive-file-too-large"
     | "cloudmersive-timeout"
     | "cloudmersive-empty-output"
     | "cloudmersive-request-failed";
@@ -73,6 +76,9 @@ function getApiKeys(): string[] {
 function getEndpoint(target: CloudmersiveTarget): string {
   if (target === "docx") {
     return `${CLOUDMERSIVE_BASE_URL}/convert/pdf/to/docx`;
+  }
+  if (target === "xlsx") {
+    return `${CLOUDMERSIVE_BASE_URL}/convert/pdf/to/xlsx`;
   }
   return `${CLOUDMERSIVE_BASE_URL}/convert/pdf/to/pptx`;
 }
@@ -217,6 +223,13 @@ export async function convertPdfWithCloudmersive(
     throw new CloudmersiveError(
       "cloudmersive-misconfigured",
       "cloudmersive-misconfigured"
+    );
+  }
+
+  if (pdfBuffer.byteLength > CLOUDMERSIVE_MAX_PDF_BYTES) {
+    throw new CloudmersiveError(
+      "cloudmersive-file-too-large",
+      "cloudmersive-file-too-large"
     );
   }
 

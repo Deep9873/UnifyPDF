@@ -96,6 +96,13 @@ CLOUDMERSIVE_ENABLED=false
 CLOUDMERSIVE_API_KEYS=
 CLOUDMERSIVE_TIMEOUT_MS=120000
 
+ADOBE_PDF_SERVICES_ENABLED=false
+ADOBE_PDF_SERVICES_CLIENT_ID=
+ADOBE_PDF_SERVICES_CLIENT_SECRET=
+ADOBE_PDF_SERVICES_CLIENT_ID_2=
+ADOBE_PDF_SERVICES_CLIENT_SECRET_2=
+ADOBE_PDF_SERVICES_TIMEOUT_MS=120000
+
 PROCESSING_MAX_CONCURRENCY=1
 PROCESSING_PRO_CONCURRENCY=1
 PROCESSING_FREE_CONCURRENCY=1
@@ -115,6 +122,7 @@ Important:
 - use the same `JWT_SECRET` as Vercel
 - `NEXT_PUBLIC_API_BASE_URL` on Vercel must point to this Oracle worker
 - when `package.json` changes, always run `npm ci` on Oracle before restarting PM2
+- when provider env vars change, restart PM2 so the worker picks up the new credentials
 
 ## Start worker
 

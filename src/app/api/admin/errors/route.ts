@@ -37,3 +37,17 @@ export async function GET(req: NextRequest) {
   });
 }
 
+export async function DELETE(req: NextRequest) {
+  return withAdminAuth(req, ADMIN_PERMISSIONS.toolsWrite, async () => {
+    const deleteAll = req.nextUrl.searchParams.get("all");
+    if (deleteAll !== "1") {
+      return NextResponse.json({ error: "Specify all=1 to delete all tool errors." }, { status: 400 });
+    }
+
+    const result = await prisma.auditLog.deleteMany({
+      where: { entity: "tool_failure" },
+    });
+
+    return NextResponse.json({ deleted: result.count });
+  });
+}
