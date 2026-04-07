@@ -44,3 +44,47 @@ export function getProviderMonthlyLimit(provider: string): number | null {
   if (provider === "adobe") return getAdobeMonthlyLimit();
   return null;
 }
+
+type ConfiguredExternalApiKey = {
+  provider: "cloudmersive" | "adobe";
+  keyLabel: string;
+  monthlyLimit: number | null;
+};
+
+export function getConfiguredExternalApiKeys(): ConfiguredExternalApiKey[] {
+  const keys: ConfiguredExternalApiKey[] = [];
+
+  const cloudmersiveKeys = Array.from(
+    new Set(
+      [process.env.CLOUDMERSIVE_API_KEY, process.env.CLOUDMERSIVE_API_KEYS]
+        .flatMap((value) => String(value || "").split(","))
+        .map((value) => value.trim())
+        .filter(Boolean)
+    )
+  );
+
+  for (const apiKey of cloudmersiveKeys) {
+    keys.push({
+      provider: "cloudmersive",
+      keyLabel: `cm-${apiKey.slice(-6)}`,
+      monthlyLimit: getProviderMonthlyLimit("cloudmersive"),
+    });
+  }
+
+  const adobeClientIds = [
+    process.env.ADOBE_PDF_SERVICES_CLIENT_ID?.trim(),
+    process.env.ADOBE_PDF_SERVICES_CLIENT_ID_2?.trim(),
+  ].filter(Boolean) as string[];
+
+  adobeClientIds.forEach((clientId, index) => {
+    keys.push({
+      provider: "adobe",
+      keyLabel: `adobe-${index + 1}-${clientId.slice(-6)}`,
+      monthlyLimit: getProviderMonthlyLimit("adobe"),
+    });
+  });
+
+  return Array.from(
+    new Map(keys.map((item) => [`${item.provider}:${item.keyLabel}`, item])).values()
+  );
+}

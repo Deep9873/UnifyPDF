@@ -11,6 +11,7 @@ import { useFileStore } from "@/lib/store";
 import { usePathname } from "next/navigation";
 import { DEFAULT_TOOL_SEO, TOOL_CLIENT_SEO } from "@/lib/seo/tool-client-seo";
 import { getToolGuide } from "@/lib/tool-guides";
+import { SITE_URL } from "@/lib/seo/config";
 
 interface ToolLayoutProps {
     title: string;
@@ -86,10 +87,7 @@ export function ToolLayout({
     }, [toolKey]);
 
     useEffect(() => {
-        const absoluteUrl =
-            typeof window !== "undefined"
-                ? `${window.location.origin}${pathname || ""}`
-                : pathname || "";
+        const absoluteUrl = `${SITE_URL}${pathname || ""}`;
         document.title = seo.title || `${title} - UnifyPDF`;
 
         const upsertMetaName = (name: string, content: string) => {

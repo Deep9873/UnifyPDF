@@ -200,9 +200,9 @@ export const TOOL_CLIENT_SEO: Record<string, ToolSeoConfig> = {
   ),
   "edit-pdf": makeToolSeo(
     "edit pdf",
-    "Edit PDF Online Free - Real Text Editing | UnifyPDF",
-    "Edit existing PDF text by selecting content directly on-page and exporting updated files. Practical browser-based PDF editing workflow.",
-    ["edit existing pdf text", "modify pdf text", "real pdf text editor", "update pdf content", "pdf editor without watermark"]
+    "Edit PDF Online Free - Basic Text Replacement | UnifyPDF",
+    "Replace short visible PDF text blocks by selecting content directly on-page and exporting updated files. Best for practical text corrections, not full layout editing.",
+    ["edit existing pdf text", "modify pdf text", "basic pdf text replacement", "update pdf content", "pdf editor without watermark"]
   ),
   protect: makeToolSeo(
     "protect pdf",

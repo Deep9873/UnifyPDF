@@ -408,7 +408,7 @@ export const PDF_TOOLS: Tool[] = [
     {
         id: "edit-pdf",
         name: "Edit PDF",
-        description: "Add text and tune layout across pages",
+        description: "Replace short visible text blocks in a PDF",
         icon: FileText,
         color: "text-indigo-600",
         bgColor: "bg-indigo-50",

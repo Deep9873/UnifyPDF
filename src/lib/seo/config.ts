@@ -1,7 +1,25 @@
 import { APP_NAME } from "@/lib/constants";
 
-export const SITE_URL =
-  process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || "http://localhost:3000";
+function normalizeSiteUrl(rawValue?: string) {
+  const fallback =
+    process.env.NODE_ENV === "production"
+      ? "https://www.unifypdf.click"
+      : "http://localhost:3000";
+  try {
+    const parsed = new URL(rawValue?.trim() || fallback);
+    if (parsed.hostname === "unifypdf.click") {
+      parsed.hostname = "www.unifypdf.click";
+    }
+    if (parsed.hostname === "www.unifypdf.click") {
+      parsed.protocol = "https:";
+    }
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return fallback;
+  }
+}
+
+export const SITE_URL = normalizeSiteUrl(process.env.NEXT_PUBLIC_APP_URL);
 
 export type ToolSeoEntry = {
   slug: string;
@@ -152,7 +170,7 @@ const TOOL_SEEDS: Seed[] = [
   { slug: "add-page-numbers", keyword: "Add Page Numbers PDF", name: "Add Page Numbers", shortAction: "insert page numbering", route: "/tools/page-numbers", actionVerb: "Insert Numbering Fast" },
   { slug: "add-watermark", keyword: "Add Watermark to PDF", name: "Add Watermark", shortAction: "brand and protect files", route: "/tools/watermark", actionVerb: "Brand Documents Fast" },
   { slug: "crop-pdf", keyword: "Crop PDF", name: "Crop PDF", shortAction: "trim page areas", route: "/tools/crop", actionVerb: "Trim Pages Precisely" },
-  { slug: "edit-pdf", keyword: "Edit PDF", name: "Edit PDF", shortAction: "edit existing text blocks", route: "/tools/edit-pdf", actionVerb: "Edit Text Precisely" },
+  { slug: "edit-pdf", keyword: "Edit PDF", name: "Edit PDF", shortAction: "replace short visible text blocks", route: "/tools/edit-pdf", actionVerb: "Replace Visible Text Blocks" },
   { slug: "unlock-pdf", keyword: "Unlock PDF", name: "Unlock PDF", shortAction: "remove known restrictions", route: "/tools/unlock", actionVerb: "Remove Restrictions Fast" },
   { slug: "protect-pdf", keyword: "Protect PDF", name: "Protect PDF", shortAction: "add password security", route: "/tools/protect", actionVerb: "Add Password Security" },
   { slug: "esign-pdf", keyword: "Sign PDF", name: "Sign PDF", shortAction: "add digital signatures", route: "/tools/esign", actionVerb: "Sign Documents Fast" },

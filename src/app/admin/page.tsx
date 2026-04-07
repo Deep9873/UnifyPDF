@@ -237,21 +237,28 @@ export default function AdminDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-900">
-                {data.providerUsage.keys.map((item) => (
-                  <tr key={`${item.provider}:${item.keyLabel}`} className="text-slate-700 dark:text-slate-200">
-                    <td className="px-3 py-3 font-medium capitalize">{item.provider}</td>
-                    <td className="px-3 py-3 font-mono text-xs">{item.keyLabel}</td>
-                    <td className="px-3 py-3">{item.callsToday}</td>
-                    <td className="px-3 py-3">{item.totalCallsMonth}</td>
-                    <td className="px-3 py-3 text-emerald-600 dark:text-emerald-400">{item.successfulCallsMonth}</td>
-                    <td className="px-3 py-3 text-rose-600 dark:text-rose-400">{item.failedCallsMonth}</td>
-                    <td className="px-3 py-3">{item.monthlyLimit ?? "—"}</td>
-                    <td className="px-3 py-3 font-semibold">{item.remainingThisMonth ?? "—"}</td>
-                    <td className="px-3 py-3 text-xs text-slate-500">
-                      {item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString() : "Never"}
-                    </td>
-                  </tr>
-                ))}
+                {data.providerUsage.keys.map((item) => {
+                  const resolvedLimit = item.monthlyLimit;
+                  const resolvedRemaining =
+                    item.remainingThisMonth ??
+                    (resolvedLimit === null ? null : Math.max(0, resolvedLimit - item.totalCallsMonth));
+
+                  return (
+                    <tr key={`${item.provider}:${item.keyLabel}`} className="text-slate-700 dark:text-slate-200">
+                      <td className="px-3 py-3 font-medium capitalize">{item.provider}</td>
+                      <td className="px-3 py-3 font-mono text-xs">{item.keyLabel}</td>
+                      <td className="px-3 py-3">{item.callsToday}</td>
+                      <td className="px-3 py-3">{item.totalCallsMonth}</td>
+                      <td className="px-3 py-3 text-emerald-600 dark:text-emerald-400">{item.successfulCallsMonth}</td>
+                      <td className="px-3 py-3 text-rose-600 dark:text-rose-400">{item.failedCallsMonth}</td>
+                      <td className="px-3 py-3">{resolvedLimit ?? "-"}</td>
+                      <td className="px-3 py-3 font-semibold">{resolvedRemaining ?? "-"}</td>
+                      <td className="px-3 py-3 text-xs text-slate-500">
+                        {item.lastUsedAt ? new Date(item.lastUsedAt).toLocaleString() : "Not used yet"}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -260,3 +267,4 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
+

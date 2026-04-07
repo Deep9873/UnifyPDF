@@ -5,7 +5,6 @@ import {
   buildBreadcrumbJsonLd,
   buildFaqJsonLd,
   buildHowToJsonLd,
-  buildReviewJsonLd,
   buildSoftwareApplicationJsonLd,
 } from "@/lib/seo/jsonld";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -41,7 +40,6 @@ export function ToolSeoPage({ tool }: { tool: ToolSeoEntry }) {
       <JsonLd data={buildFaqJsonLd(tool.faq)} />
       <JsonLd data={buildHowToJsonLd(tool)} />
       <JsonLd data={buildBreadcrumbJsonLd(breadcrumbs)} />
-      <JsonLd data={buildReviewJsonLd()} />
 
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
         <nav className="mb-5 text-sm text-slate-500">

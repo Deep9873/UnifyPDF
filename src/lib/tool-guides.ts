@@ -330,15 +330,15 @@ const GUIDE_MAP: Record<string, ToolGuide> = {
   },
   "edit-pdf": {
     overview:
-      "Edit PDF supports direct text-target editing by selecting existing text on page preview.",
+      "Edit PDF supports basic text-target replacement by selecting visible text on page preview.",
     details:
-      "Choose text blocks, replace content, and export a clean updated PDF in one workflow.",
+      "Choose short text blocks, replace content, and export an updated PDF in one workflow. Best for practical text corrections rather than full layout editing.",
     reliability:
-      "Review each edited page before export to confirm spacing and line-fit.",
+      "Best for short replacements. Review each edited page before export to confirm spacing and line-fit.",
     steps: [
       "Upload PDF and open page preview.",
       "Click existing text and edit replacement content.",
-      "Save all pending edits.",
+      "Check the live preview for line fit and warnings.",
       "Export edited PDF.",
     ],
   },

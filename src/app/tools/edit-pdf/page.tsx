@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, FileText, ZoomIn, ZoomOut } from "lucide-react";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFFont, PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { ToolLayout } from "@/components/tools/tool-layout";
 import { FileUploadZone } from "@/components/ui/file-upload-zone";
 import { ProcessButton } from "@/components/tools/process-button";
@@ -33,6 +33,156 @@ declare global {
   interface Window {
     pdfjsLib?: any;
   }
+}
+
+type BoxTextLayout = {
+  lines: string[];
+  fontSize: number;
+  lineHeight: number;
+  overflow: boolean;
+};
+
+function normalizeEditableText(value: string): string {
+  return value.replace(/\r\n/g, "\n");
+}
+
+function splitTokenToWidth(token: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
+  if (!token) return [""];
+  if (font.widthOfTextAtSize(token, fontSize) <= maxWidth) {
+    return [token];
+  }
+
+  const segments: string[] = [];
+  let current = "";
+  for (const char of Array.from(token)) {
+    const next = current + char;
+    if (current && font.widthOfTextAtSize(next, fontSize) > maxWidth) {
+      segments.push(current);
+      current = char;
+      continue;
+    }
+    current = next;
+  }
+
+  if (current) segments.push(current);
+  return segments.length ? segments : [token];
+}
+
+function wrapTextToWidth(text: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
+  if (!text) return [];
+
+  const normalized = normalizeEditableText(text);
+  const paragraphs = normalized.split("\n");
+  const lines: string[] = [];
+
+  for (const paragraph of paragraphs) {
+    if (!paragraph.trim()) {
+      lines.push("");
+      continue;
+    }
+
+    const words = paragraph.trim().split(/\s+/);
+    let currentLine = "";
+
+    for (const word of words) {
+      const wordParts = splitTokenToWidth(word, font, fontSize, maxWidth);
+      for (const part of wordParts) {
+        const candidate = currentLine ? `${currentLine} ${part}` : part;
+        if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
+          currentLine = candidate;
+          continue;
+        }
+
+        if (currentLine) {
+          lines.push(currentLine);
+        }
+        currentLine = part;
+      }
+    }
+
+    lines.push(currentLine || "");
+  }
+
+  return lines;
+}
+
+function fitTextToBox({
+  text,
+  font,
+  preferredFontSize,
+  minFontSize,
+  maxWidth,
+  maxHeight,
+}: {
+  text: string;
+  font: PDFFont;
+  preferredFontSize: number;
+  minFontSize: number;
+  maxWidth: number;
+  maxHeight: number;
+}): BoxTextLayout {
+  if (!text) {
+    return {
+      lines: [],
+      fontSize: preferredFontSize,
+      lineHeight: preferredFontSize * 1.15,
+      overflow: false,
+    };
+  }
+
+  let chosen: BoxTextLayout | null = null;
+  for (let size = preferredFontSize; size >= minFontSize; size -= 0.5) {
+    const lines = wrapTextToWidth(text, font, size, maxWidth);
+    const lineHeight = size * 1.15;
+    if (lines.length * lineHeight <= maxHeight + 0.5) {
+      chosen = { lines, fontSize: size, lineHeight, overflow: false };
+      break;
+    }
+  }
+
+  if (chosen) return chosen;
+
+  const fontSize = minFontSize;
+  const lineHeight = fontSize * 1.15;
+  const lines = wrapTextToWidth(text, font, fontSize, maxWidth);
+  const maxLines = Math.max(1, Math.floor(maxHeight / lineHeight));
+  const clipped = lines.slice(0, maxLines);
+  const overflow = lines.length > maxLines;
+
+  if (overflow && clipped.length > 0) {
+    const lastIndex = clipped.length - 1;
+    const trimmed = clipped[lastIndex].trim();
+    clipped[lastIndex] = trimmed ? `${trimmed.slice(0, Math.max(1, trimmed.length - 3))}...` : "...";
+  }
+
+  return {
+    lines: clipped,
+    fontSize,
+    lineHeight,
+    overflow,
+  };
+}
+
+function estimatePreviewWarning(
+  item: EditableTextItem | null,
+  text: string,
+  canvas: { width: number; height: number }
+): string | null {
+  if (!item || !text.trim() || !canvas.width || !canvas.height) return null;
+
+  const boxWidth = item.nw * canvas.width;
+  const boxHeight = item.nh * canvas.height;
+  const fontSize = Math.max(8, item.relFont * canvas.height * 0.9);
+  const charsPerLine = Math.max(1, Math.floor(boxWidth / Math.max(4, fontSize * 0.52)));
+  const roughLineCount = normalizeEditableText(text)
+    .split("\n")
+    .reduce((count, line) => count + Math.max(1, Math.ceil(Math.max(line.length, 1) / charsPerLine)), 0);
+
+  if (roughLineCount * fontSize * 1.15 > boxHeight * 1.1) {
+    return "This replacement is dense for the original box. Review the exported PDF carefully because the layout may still tighten.";
+  }
+
+  return null;
 }
 
 async function ensurePdfJs(): Promise<any> {
@@ -241,23 +391,25 @@ export default function EditPdfPage() {
     return pageTextItems.find((i) => i.id === selectedItemId) || null;
   }, [pageTextItems, selectedItemId]);
 
-  const liveSelectedText = selectedItem
-    ? (edits[selectedItem.id]?.newText ?? draftText.trim()) || selectedItem.text
-    : "";
+  const liveSelectedText = selectedItem ? edits[selectedItem.id]?.newText ?? draftText : "";
+  const selectedItemWarning = useMemo(
+    () => estimatePreviewWarning(selectedItem, liveSelectedText, canvasSize),
+    [selectedItem, liveSelectedText, canvasSize]
+  );
 
   useEffect(() => {
     if (!selectedItem) {
       setDraftText("");
       return;
     }
-    setDraftText(edits[selectedItem.id]?.newText || selectedItem.text);
-  }, [selectedItem, edits]);
+    setDraftText(edits[selectedItem.id]?.newText ?? selectedItem.text);
+  }, [selectedItem?.id]);
 
   const upsertEdit = (item: EditableTextItem, nextText: string) => {
-    const normalized = nextText.trim();
+    const normalized = normalizeEditableText(nextText);
     setEdits((prev) => {
       const copy = { ...prev };
-      if (!normalized || normalized === item.text) {
+      if (normalized === item.text) {
         delete copy[item.id];
         return copy;
       }
@@ -275,6 +427,9 @@ export default function EditPdfPage() {
       delete copy[id];
       return copy;
     });
+    if (selectedItemId === id && selectedItem) {
+      setDraftText(selectedItem.text);
+    }
   };
 
   const handleApply = async (): Promise<Blob | null> => {
@@ -317,18 +472,31 @@ export default function EditPdfPage() {
         }
 
         for (const item of positioned) {
-          let fontSize = Math.max(6, Math.min(42, item.edit.relFont * height * 0.88));
-          const textWidth = font.widthOfTextAtSize(item.edit.newText, fontSize);
-          if (textWidth > item.w && textWidth > 0) {
-            fontSize = Math.max(6, fontSize * (item.w / textWidth));
-          }
+          const nextText = normalizeEditableText(item.edit.newText).trimEnd();
+          if (!nextText) continue;
 
-          page.drawText(item.edit.newText, {
-            x: item.x,
-            y: item.y + Math.max(0, (item.h - fontSize) * 0.2),
-            size: fontSize,
+          const preferredFontSize = Math.max(6, Math.min(42, item.edit.relFont * height * 0.88));
+          const layout = fitTextToBox({
+            text: nextText,
             font,
-            color: rgb(item.edit.color.r, item.edit.color.g, item.edit.color.b),
+            preferredFontSize,
+            minFontSize: 6,
+            maxWidth: item.w,
+            maxHeight: item.h,
+          });
+
+          const totalTextHeight = layout.lines.length * layout.lineHeight;
+          const topPadding = Math.max(0, item.h - totalTextHeight);
+
+          layout.lines.forEach((line, index) => {
+            page.drawText(line, {
+              x: item.x,
+              y: item.y + item.h - topPadding - layout.fontSize - index * layout.lineHeight,
+              size: layout.fontSize,
+              font,
+              color: rgb(item.edit.color.r, item.edit.color.g, item.edit.color.b),
+              lineHeight: layout.lineHeight,
+            });
           });
         }
       }
@@ -351,12 +519,12 @@ export default function EditPdfPage() {
   return (
     <ToolLayout
       title="Edit PDF"
-      description="Select existing text on any page, edit it, and export an updated PDF."
+      description="Replace short visible text blocks directly on the preview, then export a basic updated PDF."
       icon={FileText}
       color="text-indigo-600"
       bgColor="bg-indigo-50"
     >
-      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[1.2fr_0.8fr]">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <div className="min-w-0 space-y-4">
           <FileUploadZone
             multiple={false}
@@ -366,7 +534,7 @@ export default function EditPdfPage() {
           />
 
           {file && (
-            <div ref={previewFocusRef} className="rounded-2xl border border-gray-200 bg-white p-4">
+            <div ref={previewFocusRef} className="overflow-hidden rounded-2xl border border-gray-200 bg-white p-4">
               <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm font-semibold text-gray-800">Interactive Editor</div>
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
@@ -453,8 +621,10 @@ export default function EditPdfPage() {
                         const isSelected = item.id === selectedItemId;
                         const previewText =
                           item.id === selectedItemId
-                            ? liveSelectedText || item.text
-                            : edited?.newText || item.text;
+                            ? liveSelectedText
+                            : edited
+                            ? edited.newText
+                            : item.text;
                         return (
                           <div key={item.id}>
                             {edited || isSelected ? (
@@ -467,6 +637,8 @@ export default function EditPdfPage() {
                                   height: `${item.nh * 100}%`,
                                   color: `rgb(${Math.round(item.color.r * 255)}, ${Math.round(item.color.g * 255)}, ${Math.round(item.color.b * 255)})`,
                                   fontSize: `${item.relFont * canvasSize.height}px`,
+                                  whiteSpace: "pre-wrap",
+                                  wordBreak: "break-word",
                                 }}
                               >
                                 {previewText}
@@ -539,8 +711,13 @@ export default function EditPdfPage() {
                     className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-primary-400"
                   />
                   <p className="text-xs text-gray-500">
-                    Changes appear live in the preview and stay queued for export automatically.
+                    Changes appear live in the preview and stay queued for export automatically. This tool is best for short text replacement, not full layout editing.
                   </p>
+                  {selectedItemWarning ? (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                      {selectedItemWarning}
+                    </div>
+                  ) : null}
                 </div>
               )}
             </div>
@@ -561,7 +738,7 @@ export default function EditPdfPage() {
                     <p className="text-xs text-gray-700 line-clamp-2">
                       {edit.text}
                       {" -> "}
-                      <span className="font-semibold">{edit.newText}</span>
+                      <span className="font-semibold">{edit.newText || "(cleared)"}</span>
                     </p>
                     <button
                       onClick={() => removeEdit(edit.id)}

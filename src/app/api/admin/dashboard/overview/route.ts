@@ -3,7 +3,10 @@ import { ProcessingStatus, SubscriptionStatus } from "@/lib/db/enums";
 import { prisma } from "@/lib/prisma";
 import { withAdminAuth } from "@/lib/admin/api";
 import { ADMIN_PERMISSIONS } from "@/lib/admin/permissions";
-import { getProviderMonthlyLimit } from "@/lib/server/external-api-usage";
+import {
+  getConfiguredExternalApiKeys,
+  getProviderMonthlyLimit,
+} from "@/lib/server/external-api-usage";
 
 type ProviderUsageRow = {
   provider: string;
@@ -120,25 +123,55 @@ export async function GET(req: NextRequest) {
     const conversionRate = totalUsers === 0 ? 0 : (proSubscribers / totalUsers) * 100;
     const errorRate = totalProcessingCount === 0 ? 0 : (failedProcessingCount / totalProcessingCount) * 100;
 
-    const apiKeys = providerUsage
-      .map((row: ProviderUsageRow) => {
-        const limit = getProviderMonthlyLimit(row.provider);
-        const totalCallsMonth = Number(row.totalcallsmonth);
-        const successfulCallsMonth = Number(row.successfulcallsmonth);
-        const failedCallsMonth = Number(row.failedcallsmonth);
-        return {
-          provider: row.provider,
-          keyLabel: row.keyLabel,
-          totalCallsMonth,
-          successfulCallsMonth,
-          failedCallsMonth,
-          callsToday: Number(row.callstoday),
-          monthlyLimit: limit,
-          remainingThisMonth: limit === null ? null : Math.max(0, limit - totalCallsMonth),
-          lastUsedAt: row.lastusedat?.toISOString() || null,
-        };
-      })
-      .sort((a, b) => {
+    const mergedApiKeys = new Map<string, {
+      provider: string;
+      keyLabel: string;
+      totalCallsMonth: number;
+      successfulCallsMonth: number;
+      failedCallsMonth: number;
+      callsToday: number;
+      monthlyLimit: number | null;
+      remainingThisMonth: number | null;
+      lastUsedAt: string | null;
+    }>();
+
+    for (const item of getConfiguredExternalApiKeys()) {
+      mergedApiKeys.set(`${item.provider}:${item.keyLabel}`, {
+        provider: item.provider,
+        keyLabel: item.keyLabel,
+        totalCallsMonth: 0,
+        successfulCallsMonth: 0,
+        failedCallsMonth: 0,
+        callsToday: 0,
+        monthlyLimit: item.monthlyLimit,
+        remainingThisMonth: item.monthlyLimit,
+        lastUsedAt: null,
+      });
+    }
+
+    for (const row of providerUsage) {
+      const provider = row.provider.toLowerCase();
+      const limit = getProviderMonthlyLimit(provider);
+      const totalCallsMonth = Number(row.totalcallsmonth);
+      const merged = {
+        provider,
+        keyLabel: row.keyLabel,
+        totalCallsMonth,
+        successfulCallsMonth: Number(row.successfulcallsmonth),
+        failedCallsMonth: Number(row.failedcallsmonth),
+        callsToday: Number(row.callstoday),
+        monthlyLimit: limit,
+        remainingThisMonth: limit === null ? null : Math.max(0, limit - totalCallsMonth),
+        lastUsedAt: row.lastusedat?.toISOString() || null,
+      };
+
+      mergedApiKeys.set(`${provider}:${row.keyLabel}`, {
+        ...(mergedApiKeys.get(`${provider}:${row.keyLabel}`) || {}),
+        ...merged,
+      });
+    }
+
+    const apiKeys = Array.from(mergedApiKeys.values()).sort((a, b) => {
         if (a.provider !== b.provider) return a.provider.localeCompare(b.provider);
         return a.keyLabel.localeCompare(b.keyLabel);
       });

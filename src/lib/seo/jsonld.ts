@@ -6,11 +6,6 @@ export function buildSoftwareApplicationJsonLd() {
     "@type": "SoftwareApplication",
     ...APP_SOFTWARE_INFO,
     url: SITE_URL,
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.8",
-      reviewCount: "1240",
-    },
   };
 }
 
@@ -54,26 +49,3 @@ export function buildHowToJsonLd(tool: ToolSeoEntry) {
     })),
   };
 }
-
-export function buildReviewJsonLd() {
-  return {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: "UnifyPDF",
-    review: [
-      {
-        "@type": "Review",
-        author: { "@type": "Person", name: "Michael Chen" },
-        reviewRating: { "@type": "Rating", ratingValue: "5" },
-        reviewBody: "Fast processing and clean output. Compression and merge tools save hours weekly.",
-      },
-      {
-        "@type": "Review",
-        author: { "@type": "Person", name: "Emily Rodriguez" },
-        reviewRating: { "@type": "Rating", ratingValue: "5" },
-        reviewBody: "Security controls and auto-delete workflow are ideal for sensitive documents.",
-      },
-    ],
-  };
-}
-
