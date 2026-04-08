@@ -7,6 +7,7 @@ import {
   getConfiguredExternalApiKeys,
   getProviderMonthlyLimit,
 } from "@/lib/server/external-api-usage";
+import { getAdobeCredentials, getCloudmersiveApiKeys } from "@/lib/server/provider-config";
 
 type ProviderUsageRow = {
   provider: string;
@@ -48,6 +49,7 @@ export async function GET(req: NextRequest) {
       dailyRevenue,
       toolDistribution,
       providerUsage,
+      latestExternalApiUsage,
     ] = await Promise.all([
       prisma.user.count(),
       prisma.user.count({
@@ -117,6 +119,10 @@ export async function GET(req: NextRequest) {
         GROUP BY "provider", "keyLabel"
         ORDER BY "provider" ASC, "keyLabel" ASC
       `,
+      prisma.$queryRaw<Array<{ latest: Date | null }>>`
+        SELECT MAX("createdAt") AS latest
+        FROM "external_api_calls"
+      `,
     ]);
 
     const freeUsers = await prisma.user.count({ where: { plan: "FREE" } });
@@ -133,6 +139,7 @@ export async function GET(req: NextRequest) {
       monthlyLimit: number | null;
       remainingThisMonth: number | null;
       lastUsedAt: string | null;
+      runtimeVisible: boolean;
     }>();
 
     for (const item of getConfiguredExternalApiKeys()) {
@@ -146,6 +153,7 @@ export async function GET(req: NextRequest) {
         monthlyLimit: item.monthlyLimit,
         remainingThisMonth: item.monthlyLimit,
         lastUsedAt: null,
+        runtimeVisible: true,
       });
     }
 
@@ -163,6 +171,7 @@ export async function GET(req: NextRequest) {
         monthlyLimit: limit,
         remainingThisMonth: limit === null ? null : Math.max(0, limit - totalCallsMonth),
         lastUsedAt: row.lastusedat?.toISOString() || null,
+        runtimeVisible: true,
       };
 
       mergedApiKeys.set(`${provider}:${row.keyLabel}`, {
@@ -215,6 +224,13 @@ export async function GET(req: NextRequest) {
       providerUsage: {
         monthStart: monthStart.toISOString(),
         keys: apiKeys,
+        diagnostics: {
+          cloudmersiveEnabled: (process.env.CLOUDMERSIVE_ENABLED || "").trim().toLowerCase() === "true",
+          adobeEnabled: (process.env.ADOBE_PDF_SERVICES_ENABLED || "").trim().toLowerCase() === "true",
+          cloudmersiveKeysVisible: getCloudmersiveApiKeys().map((item) => item.keyLabel),
+          adobeKeysVisible: getAdobeCredentials().map((item) => item.keyLabel),
+          latestExternalApiUsageAt: latestExternalApiUsage[0]?.latest?.toISOString() || null,
+        },
       },
       generatedAt: new Date().toISOString(),
     });

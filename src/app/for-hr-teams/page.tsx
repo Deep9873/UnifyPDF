@@ -22,7 +22,21 @@ export default function HrLandingPage() {
         "Protect sensitive candidate records",
         "Compress files for ATS and HRIS uploads",
       ]}
+      workflowSteps={[
+        "Build one repeatable workflow for offer letters, onboarding packets, and HR forms.",
+        "Compress and secure files before sending them through ATS, HRIS, or email channels.",
+        "Use browser-based signing and PDF packaging to reduce printing and rescanning.",
+      ]}
+      useCases={[
+        "Candidate document collection and upload",
+        "Signed policy acknowledgements and onboarding packs",
+        "Secure handling of payroll, ID, and compliance PDFs",
+      ]}
+      relatedLinks={[
+        { href: "/merge-pdf", label: "Merge PDF", description: "Assemble onboarding and policy packets into one clean document." },
+        { href: "/esign-pdf", label: "eSign PDF", description: "Handle signed HR forms without sending people back to a printer." },
+        { href: "/compress-pdf", label: "Compress PDF", description: "Keep ATS and HRIS uploads under strict file-size limits." },
+      ]}
     />
   );
 }
-

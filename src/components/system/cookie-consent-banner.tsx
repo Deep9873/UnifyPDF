@@ -20,6 +20,7 @@ export function CookieConsentBanner() {
   const acceptCookies = () => {
     try {
       window.localStorage.setItem(COOKIE_CONSENT_KEY, "accepted");
+      window.dispatchEvent(new Event("unifypdf:cookie-consent-accepted"));
     } catch {
       // Ignore storage failures and just dismiss in-session.
     }

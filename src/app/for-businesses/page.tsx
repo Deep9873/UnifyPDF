@@ -22,7 +22,21 @@ export default function BusinessesLandingPage() {
         "Protect confidential files with password controls",
         "Scale workflows with admin controls and analytics",
       ]}
+      workflowSteps={[
+        "Identify the two or three document tasks the team repeats every day.",
+        "Standardize one approved path for merge, compress, convert, and signing work.",
+        "Use admin visibility and clear internal links so the same workflow is reused instead of reinvented.",
+      ]}
+      useCases={[
+        "Sales proposals and contract packets",
+        "Finance and invoice workflows that need compression or secure sharing",
+        "Operations teams assembling reports, appendices, and signed PDFs",
+      ]}
+      relatedLinks={[
+        { href: "/merge-pdf", label: "Merge PDF", description: "Assemble proposals, appendices, contracts, and reports faster." },
+        { href: "/protect-pdf", label: "Protect PDF", description: "Secure sensitive files before client or vendor sharing." },
+        { href: "/pdf-to-excel", label: "PDF to Excel", description: "Move table-heavy data into editable spreadsheet workflows." },
+      ]}
     />
   );
 }
-

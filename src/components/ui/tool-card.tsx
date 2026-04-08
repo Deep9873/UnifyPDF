@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Tool } from "@/lib/constants";
+import { isLocalProcessingTool } from "@/lib/local-processing";
 
 interface ToolCardProps {
     tool: Tool;
@@ -11,6 +12,8 @@ interface ToolCardProps {
 }
 
 export function ToolCard({ tool, index }: ToolCardProps) {
+    const isPrivateInBrowser = isLocalProcessingTool(tool.id);
+
     return (
         <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -33,6 +36,11 @@ export function ToolCard({ tool, index }: ToolCardProps) {
                         <h3 className="text-base font-bold text-gray-900 mb-2 group-hover:text-brand-primary transition-colors">
                             {tool.name}
                         </h3>
+                        {isPrivateInBrowser ? (
+                            <span className="mb-2 inline-flex w-fit rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700">
+                                Private in browser
+                            </span>
+                        ) : null}
                         <p className="text-sm text-gray-500 leading-relaxed line-clamp-2">
                             {tool.description}
                         </p>

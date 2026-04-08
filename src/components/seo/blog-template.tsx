@@ -32,8 +32,9 @@ export function BlogTemplate({ post }: { post: BlogEntry }) {
         <nav className="mb-6 text-sm text-slate-500">
           <Link href="/">Home</Link> - <Link href="/blog">Blog</Link> - {post.title}
         </nav>
+        <p className="text-xs font-black uppercase tracking-[0.24em] text-slate-400">AI Summary</p>
         <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{post.title}</h1>
-        <p className="mt-4 text-lg text-slate-600">{post.description}</p>
+        <p className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-lg text-slate-600">{post.description}</p>
 
         <section className="mt-8 rounded-2xl border border-slate-200 p-5">
           <h2 className="text-lg font-bold">Table of Contents</h2>
@@ -84,6 +85,7 @@ export function BlogTemplate({ post }: { post: BlogEntry }) {
             <Link href="/merge-pdf" className="rounded-lg bg-slate-900 px-4 py-2 text-white">Merge PDF</Link>
             <Link href="/compress-pdf" className="rounded-lg bg-slate-900 px-4 py-2 text-white">Compress PDF</Link>
             <Link href="/pdf-to-word" className="rounded-lg bg-slate-900 px-4 py-2 text-white">PDF to Word</Link>
+            <Link href="/best-free-pdf-tools-in-2026" className="rounded-lg bg-white px-4 py-2 text-slate-900 border border-slate-300">Best Free PDF Tools in 2026</Link>
           </div>
         </section>
       </article>

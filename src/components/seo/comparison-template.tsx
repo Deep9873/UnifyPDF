@@ -7,9 +7,12 @@ type ComparisonTemplateProps = {
   intro: string;
   competitor: string;
   faq: Array<{ question: string; answer: string }>;
+  rows?: Array<[string, string, string]>;
+  sections?: Array<{ heading: string; paragraphs: string[] }>;
+  links?: Array<{ href: string; label: string; description: string }>;
 };
 
-const rows = [
+const defaultRows: Array<[string, string, string]> = [
   ["Speed", "Fast processing pipeline", "Good, varies by tier"],
   ["Free limits", "Practical daily usage", "Often stricter limits"],
   ["Security", "Encrypted + auto-delete", "Varies by platform"],
@@ -17,13 +20,45 @@ const rows = [
   ["Pricing", "Transparent Free/Pro", "Can be higher for teams"],
 ];
 
-export function ComparisonTemplate({ title, intro, competitor, faq }: ComparisonTemplateProps) {
+const defaultSections = [
+  {
+    heading: "How to compare PDF platforms properly",
+    paragraphs: [
+      "Start with the workflows you repeat every week, not the longest feature list. Most real buying decisions come down to output quality, queue speed, upload limits, and how easy the platform is to explain to the next teammate.",
+      "For honest evaluation, test the same files across merge, compress, and one conversion workflow. That reveals far more than a marketing landing page ever will.",
+    ],
+  },
+  {
+    heading: "Where UnifyPDF usually wins",
+    paragraphs: [
+      "UnifyPDF is strongest when you need short, practical browser workflows with fewer clicks and clearer task boundaries. That matters most for teams who repeat document work all day rather than occasional one-off users.",
+      "The platform is also easier to standardize internally when your goal is one clean tool stack instead of several overlapping utilities.",
+    ],
+  },
+];
+
+const defaultLinks = [
+  { href: "/merge-pdf", label: "Merge PDF", description: "For combining contracts, appendices, and reports into one file." },
+  { href: "/compress-pdf", label: "Compress PDF", description: "For shrinking files without breaking readability." },
+  { href: "/pdf-to-word", label: "PDF to Word", description: "For editable drafts and text-heavy document revisions." },
+];
+
+export function ComparisonTemplate({
+  title,
+  intro,
+  competitor,
+  faq,
+  rows = defaultRows,
+  sections = defaultSections,
+  links = defaultLinks,
+}: ComparisonTemplateProps) {
   return (
     <main className="min-h-screen bg-white">
       <JsonLd data={buildFaqJsonLd(faq)} />
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+        <p className="text-xs font-black uppercase tracking-[0.24em] text-slate-400">AI Summary</p>
         <h1 className="text-3xl font-extrabold sm:text-4xl">{title}</h1>
-        <p className="mt-4 max-w-3xl text-lg text-slate-600">{intro}</p>
+        <p className="mt-4 max-w-3xl rounded-2xl border border-slate-200 bg-slate-50 p-5 text-lg text-slate-600">{intro}</p>
 
         <div className="mt-8 overflow-x-auto rounded-2xl border border-slate-200">
           <table className="min-w-full text-left text-sm">
@@ -46,15 +81,17 @@ export function ComparisonTemplate({ title, intro, competitor, faq }: Comparison
           </table>
         </div>
 
-        <div className="mt-8 space-y-4 text-slate-700">
-          <p>
-            If your team needs predictable performance, transparent controls, and clean output, UnifyPDF is a strong choice.
-            Most migration decisions come down to workflow speed, security confidence, and operational cost.
-          </p>
-          <p>
-            For best results, compare real use cases: merge volume, compression requirements, conversion accuracy,
-            and required security controls for your domain.
-          </p>
+        <div className="mt-10 space-y-8">
+          {sections.map((section) => (
+            <section key={section.heading}>
+              <h2 className="text-2xl font-bold text-slate-900">{section.heading}</h2>
+              <div className="mt-4 space-y-4 text-slate-700">
+                {section.paragraphs.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
 
         <section className="mt-10 space-y-3">
@@ -70,14 +107,16 @@ export function ComparisonTemplate({ title, intro, competitor, faq }: Comparison
         <section className="mt-10 rounded-2xl border border-slate-200 bg-slate-50 p-6">
           <h3 className="text-xl font-bold">Try UnifyPDF Now</h3>
           <p className="mt-2 text-slate-700">No signup required for core tools. Start with your highest-volume workflow.</p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Link href="/merge-pdf" className="rounded-lg bg-slate-900 px-4 py-2 text-white">Merge PDF</Link>
-            <Link href="/compress-pdf" className="rounded-lg bg-slate-900 px-4 py-2 text-white">Compress PDF</Link>
-            <Link href="/pdf-to-word" className="rounded-lg bg-slate-900 px-4 py-2 text-white">PDF to Word</Link>
+          <div className="mt-4 grid gap-3 md:grid-cols-3">
+            {links.map((link) => (
+              <Link key={link.href} href={link.href} className="rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-400">
+                <p className="font-semibold text-slate-900">{link.label}</p>
+                <p className="mt-1 text-sm text-slate-600">{link.description}</p>
+              </Link>
+            ))}
           </div>
         </section>
       </section>
     </main>
   );
 }
-

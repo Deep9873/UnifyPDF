@@ -62,7 +62,15 @@ type OverviewResponse = {
       monthlyLimit: number | null;
       remainingThisMonth: number | null;
       lastUsedAt: string | null;
+      runtimeVisible: boolean;
     }>;
+    diagnostics: {
+      cloudmersiveEnabled: boolean;
+      adobeEnabled: boolean;
+      cloudmersiveKeysVisible: string[];
+      adobeKeysVisible: string[];
+      latestExternalApiUsageAt: string | null;
+    };
   };
 };
 
@@ -263,6 +271,29 @@ export default function AdminDashboardPage() {
             </table>
           </div>
         )}
+
+        {!loading && data ? (
+          <div className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300 lg:grid-cols-3">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Runtime visibility</p>
+              <p className="mt-2">Cloudmersive: {data.providerUsage.diagnostics.cloudmersiveEnabled ? "enabled" : "disabled"}</p>
+              <p>Adobe: {data.providerUsage.diagnostics.adobeEnabled ? "enabled" : "disabled"}</p>
+            </div>
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Keys seen by runtime</p>
+              <p className="mt-2">Cloudmersive: {data.providerUsage.diagnostics.cloudmersiveKeysVisible.join(", ") || "none"}</p>
+              <p>Adobe: {data.providerUsage.diagnostics.adobeKeysVisible.join(", ") || "none"}</p>
+            </div>
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Latest provider event</p>
+              <p className="mt-2">
+                {data.providerUsage.diagnostics.latestExternalApiUsageAt
+                  ? new Date(data.providerUsage.diagnostics.latestExternalApiUsageAt).toLocaleString()
+                  : "No provider calls recorded yet"}
+              </p>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -7,9 +7,9 @@ import { UserHydrator } from "@/components/auth/user-hydrator";
 import { MaintenanceBanner } from "@/components/system/maintenance-banner";
 import { GlobalAnnouncement } from "@/components/system/global-announcement";
 import { CookieConsentBanner } from "@/components/system/cookie-consent-banner";
+import { DeferredAdsenseScript } from "@/components/system/deferred-adsense-script";
 import { PublicToolCatalogProvider } from "@/components/providers/public-tool-catalog-provider";
 import { SITE_URL } from "@/lib/seo/config";
-import { getAdsenseClientId } from "@/lib/adsense";
 import { getEnabledPublicToolIds } from "@/lib/public-tool-catalog";
 
 const inter = Inter({
@@ -18,12 +18,11 @@ const inter = Inter({
 });
 
 const googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION?.trim();
-const adsenseClientId = getAdsenseClientId(process.env.ADSENSE_PUBLISHER_ID);
 
 export const metadata: Metadata = {
-  title: "UnifyPDF - All-in-One PDF Toolkit",
+  title: "Free PDF Tools Online | UnifyPDF",
   description:
-    "Merge, split, compress, convert, and edit PDFs with ease. Free online PDF tools for modern teams.",
+    "Merge, split, compress, convert, sign, and secure PDFs online with fast, private tools for students, teams, and everyday document workflows.",
   keywords: [
     "PDF tools",
     "merge PDF",
@@ -41,8 +40,8 @@ export const metadata: Metadata = {
   },
   authors: [{ name: "UnifyPDF" }],
   openGraph: {
-    title: "UnifyPDF - All-in-One PDF Toolkit",
-    description: "Merge, split, compress, convert, and edit PDFs for free.",
+    title: "Free PDF Tools Online | UnifyPDF",
+    description: "Fast, private PDF tools for merge, split, compress, convert, sign, and secure document workflows.",
     type: "website",
     locale: "en_US",
     siteName: "UnifyPDF",
@@ -50,8 +49,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "UnifyPDF - All-in-One PDF Toolkit",
-    description: "Merge, split, compress, convert, and edit PDFs for free.",
+    title: "Free PDF Tools Online | UnifyPDF",
+    description: "Fast private PDF tools for merge, split, compress, convert, sign, and secure workflows.",
   },
   robots: {
     index: true,
@@ -78,15 +77,9 @@ export default async function RootLayout({
         <link rel="icon" href="/icon.png" sizes="any" />
         <link rel="shortcut icon" href="/favicon.ico" />
         <link rel="apple-touch-icon" href="/apple-icon.png" />
-        {adsenseClientId ? (
-          <script
-            async
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClientId}`}
-            crossOrigin="anonymous"
-          />
-        ) : null}
       </head>
       <body className={`${inter.variable} font-sans`}>
+        <DeferredAdsenseScript publisherId={process.env.ADSENSE_PUBLISHER_ID} />
         <ThemeProvider>
           <PublicToolCatalogProvider enabledToolIds={enabledToolIds}>
             <ErrorBoundary>

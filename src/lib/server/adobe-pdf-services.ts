@@ -15,6 +15,7 @@ import {
   SDKError,
 } from "@adobe/pdfservices-node-sdk";
 import { recordExternalApiCall } from "@/lib/server/external-api-usage";
+import { getAdobeCredentials as getConfiguredAdobeCredentials } from "@/lib/server/provider-config";
 
 const ADOBE_STATE_KEY = "__unifypdf_adobe_pdf_services_state__";
 
@@ -73,28 +74,11 @@ function getTimeoutMs(): number {
 }
 
 function getCredentials(): AdobeCredential[] {
-  const pairs: AdobeCredential[] = [];
-  const primaryId = process.env.ADOBE_PDF_SERVICES_CLIENT_ID?.trim();
-  const primarySecret = process.env.ADOBE_PDF_SERVICES_CLIENT_SECRET?.trim();
-  if (primaryId && primarySecret) {
-    pairs.push({
-      clientId: primaryId,
-      clientSecret: primarySecret,
-      keyLabel: `adobe-1-${primaryId.slice(-6)}`,
-    });
-  }
-
-  const secondaryId = process.env.ADOBE_PDF_SERVICES_CLIENT_ID_2?.trim();
-  const secondarySecret = process.env.ADOBE_PDF_SERVICES_CLIENT_SECRET_2?.trim();
-  if (secondaryId && secondarySecret) {
-    pairs.push({
-      clientId: secondaryId,
-      clientSecret: secondarySecret,
-      keyLabel: `adobe-2-${secondaryId.slice(-6)}`,
-    });
-  }
-
-  return pairs;
+  return getConfiguredAdobeCredentials().map((item) => ({
+    clientId: item.clientId,
+    clientSecret: item.clientSecret,
+    keyLabel: item.keyLabel,
+  }));
 }
 
 function mapTarget(target: AdobeExportTarget): ExportPDFTargetFormat {

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SITE_URL, TOOL_SEO_MAP, type ToolSeoEntry } from "@/lib/seo/config";
 import { prisma } from "@/lib/prisma";
+import { PDF_TOOLS } from "@/lib/constants";
+import { getCanonicalToolRouteBySlug } from "@/lib/tool-registry";
 
 type BuildMetadataArgs = {
   title: string;
@@ -167,12 +169,33 @@ export async function buildMetadataWithOverrides(args: BuildMetadataArgs): Promi
 
 export async function buildToolMetadataBySlug(slug: string): Promise<Metadata | null> {
   const entry = TOOL_SEO_MAP.get(slug);
-  if (!entry) return null;
+  if (entry) {
+    return buildMetadataWithOverrides({
+      title: entry.title,
+      description: entry.description,
+      path: `/${entry.slug}`,
+      keywords: entry.keywords,
+    });
+  }
+
+  const route = getCanonicalToolRouteBySlug(slug);
+  if (!route) return null;
+
+  const tool = PDF_TOOLS.find((item) => item.id === route.toolId);
+  if (!tool) return null;
+
   return buildMetadataWithOverrides({
-    title: entry.title,
-    description: entry.description,
-    path: `/${entry.slug}`,
-    keywords: entry.keywords,
+    title: `${tool.name} Online Free | UnifyPDF`,
+    description: `${tool.description}. Fast, secure browser workflow for modern teams and everyday document tasks.`,
+    path: `/${route.canonicalSlug}`,
+    keywords: [
+      tool.name,
+      `${tool.name} online`,
+      `${tool.name} free`,
+      `${tool.name.toLowerCase()} workflow`,
+      "free pdf tools",
+      "unifypdf",
+    ],
   });
 }
 

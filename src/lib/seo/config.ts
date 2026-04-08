@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/lib/constants";
+import { getCanonicalToolHrefByLegacyPath } from "@/lib/tool-registry";
 
 function normalizeSiteUrl(rawValue?: string) {
   const fallback =
@@ -50,13 +51,13 @@ function normalizeAction(action: string) {
 function buildTitle(keyword: string, actionVerb?: string) {
   const action = actionVerb?.trim();
   if (action) {
-    return `${keyword} Online Free - ${action} | UnifyPDF`;
+    return `${keyword} Online Free | ${action} | UnifyPDF`;
   }
-  return `${keyword} Online Free - Fast & Secure | UnifyPDF`;
+  return `${keyword} Online Free | UnifyPDF`;
 }
 
 function buildDescription(keyword: string, shortAction: string) {
-  return `${keyword} online free to ${normalizeAction(shortAction)} with fast secure processing and clean output. Better alternative to iLovePDF, Smallpdf, Adobe Acrobat Online, PDF24, and DocHub.`;
+  return `${keyword} online free to ${normalizeAction(shortAction)} with fast processing, cleaner output, and a workflow that is easier to repeat across teams.`;
 }
 
 function buildKeywords(keyword: string, shortAction: string, name: string) {
@@ -132,13 +133,14 @@ function buildHowTo(name: string, shortAction: string) {
 }
 
 function makeEntry(seed: Seed): ToolSeoEntry {
+  const canonicalRoute = getCanonicalToolHrefByLegacyPath(seed.route) || `/${seed.slug}`;
   return {
     slug: seed.slug,
     keyword: seed.keyword,
     keywords: buildKeywords(seed.keyword, seed.shortAction, seed.name),
     name: seed.name,
     shortAction: seed.shortAction,
-    route: seed.route,
+    route: canonicalRoute,
     title: buildTitle(seed.keyword, seed.actionVerb),
     description: buildDescription(seed.keyword, seed.shortAction),
     faq: buildFaq(seed.keyword, seed.shortAction),

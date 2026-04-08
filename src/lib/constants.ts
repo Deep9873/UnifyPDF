@@ -29,6 +29,7 @@ import {
     Film,
     Instagram,
 } from "lucide-react";
+import { getCanonicalToolHref } from "@/lib/tool-registry";
 
 export const APP_NAME = "UnifyPDF";
 export const APP_DESCRIPTION = "All-in-one PDF toolkit for modern teams. Merge, split, compress, convert, and edit PDFs with ease.";
@@ -62,7 +63,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Merge,
         color: "text-red-500",
         bgColor: "bg-red-50",
-        href: "/tools/merge",
+        href: getCanonicalToolHref("merge"),
         category: "organize",
     },
     {
@@ -72,7 +73,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Split,
         color: "text-orange-500",
         bgColor: "bg-orange-50",
-        href: "/tools/split",
+        href: getCanonicalToolHref("split"),
         category: "organize",
     },
     {
@@ -82,7 +83,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Trash2,
         color: "text-rose-500",
         bgColor: "bg-rose-50",
-        href: "/tools/remove-pages",
+        href: getCanonicalToolHref("remove-pages"),
         category: "organize",
     },
     {
@@ -92,7 +93,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Scissors,
         color: "text-orange-500",
         bgColor: "bg-orange-50",
-        href: "/tools/extract-pages",
+        href: getCanonicalToolHref("extract-pages"),
         category: "organize",
     },
     {
@@ -102,7 +103,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: ArrowUpDown,
         color: "text-sky-500",
         bgColor: "bg-sky-50",
-        href: "/tools/organize",
+        href: getCanonicalToolHref("organize"),
         category: "organize",
     },
     {
@@ -112,7 +113,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Camera,
         color: "text-slate-600",
         bgColor: "bg-slate-50",
-        href: "/tools/scan-to-pdf",
+        href: getCanonicalToolHref("scan-to-pdf"),
         category: "organize",
     },
     {
@@ -122,7 +123,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Minimize2,
         color: "text-green-500",
         bgColor: "bg-green-50",
-        href: "/tools/compress",
+        href: getCanonicalToolHref("compress"),
         category: "optimize",
     },
     {
@@ -132,7 +133,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Wrench,
         color: "text-emerald-600",
         bgColor: "bg-emerald-50",
-        href: "/tools/repair-pdf",
+        href: getCanonicalToolHref("repair-pdf"),
         category: "optimize",
     },
     {
@@ -142,7 +143,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileText,
         color: "text-orange-500",
         bgColor: "bg-orange-50",
-        href: "/tools/ocr",
+        href: getCanonicalToolHref("ocr"),
         category: "optimize",
     },
     {
@@ -152,7 +153,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileText,
         color: "text-purple-500",
         bgColor: "bg-purple-50",
-        href: "/tools/jpg-to-pdf",
+        href: getCanonicalToolHref("jpg-to-pdf"),
         category: "convert",
     },
     {
@@ -162,7 +163,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileText,
         color: "text-indigo-500",
         bgColor: "bg-indigo-50",
-        href: "/tools/word-to-pdf",
+        href: getCanonicalToolHref("word-to-pdf"),
         category: "convert",
     },
     {
@@ -172,7 +173,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Presentation,
         color: "text-pink-500",
         bgColor: "bg-pink-50",
-        href: "/tools/ppt-to-pdf",
+        href: getCanonicalToolHref("ppt-to-pdf"),
         category: "convert",
     },
     {
@@ -182,7 +183,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileSpreadsheet,
         color: "text-emerald-500",
         bgColor: "bg-emerald-50",
-        href: "/tools/excel-to-pdf",
+        href: getCanonicalToolHref("excel-to-pdf"),
         category: "convert",
     },
     {
@@ -192,7 +193,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileType,
         color: "text-blue-500",
         bgColor: "bg-blue-50",
-        href: "/tools/html-to-pdf",
+        href: getCanonicalToolHref("html-to-pdf"),
         category: "convert",
     },
     {
@@ -202,7 +203,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileType,
         color: "text-blue-500",
         bgColor: "bg-blue-50",
-        href: "/tools/pdf-to-word",
+        href: getCanonicalToolHref("pdf-to-word"),
         category: "convert",
     },
     {
@@ -212,7 +213,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Presentation,
         color: "text-orange-600",
         bgColor: "bg-orange-50",
-        href: "/tools/pdf-to-powerpoint",
+        href: getCanonicalToolHref("pdf-to-powerpoint"),
         category: "convert",
     },
     {
@@ -222,7 +223,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileSpreadsheet,
         color: "text-emerald-600",
         bgColor: "bg-emerald-50",
-        href: "/tools/pdf-to-excel",
+        href: getCanonicalToolHref("pdf-to-excel"),
         category: "convert",
     },
     {
@@ -232,7 +233,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileBadge2,
         color: "text-blue-700",
         bgColor: "bg-blue-50",
-        href: "/tools/pdf-to-pdfa",
+        href: getCanonicalToolHref("pdf-to-pdfa"),
         category: "convert",
     },
     {
@@ -242,7 +243,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: DraftingCompass,
         color: "text-cyan-600",
         bgColor: "bg-cyan-50",
-        href: "/tools/pdf-to-dxf",
+        href: getCanonicalToolHref("pdf-to-dxf"),
         category: "convert",
     },
     {
@@ -252,7 +253,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Ruler,
         color: "text-cyan-700",
         bgColor: "bg-cyan-50",
-        href: "/tools/pdf-to-hpgl",
+        href: getCanonicalToolHref("pdf-to-hpgl"),
         category: "convert",
     },
     {
@@ -262,7 +263,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Cpu,
         color: "text-teal-700",
         bgColor: "bg-teal-50",
-        href: "/tools/pdf-to-gcode",
+        href: getCanonicalToolHref("pdf-to-gcode"),
         category: "convert",
     },
     {
@@ -272,7 +273,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Video,
         color: "text-red-600",
         bgColor: "bg-red-50",
-        href: "/tools/youtube-downloader",
+        href: getCanonicalToolHref("youtube-downloader"),
         category: "media",
     },
     {
@@ -282,7 +283,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Film,
         color: "text-rose-600",
         bgColor: "bg-rose-50",
-        href: "/tools/shorts-downloader",
+        href: getCanonicalToolHref("shorts-downloader"),
         category: "media",
     },
     {
@@ -292,7 +293,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Instagram,
         color: "text-pink-600",
         bgColor: "bg-pink-50",
-        href: "/tools/reels-downloader",
+        href: getCanonicalToolHref("reels-downloader"),
         category: "media",
     },
     {
@@ -302,7 +303,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Instagram,
         color: "text-fuchsia-600",
         bgColor: "bg-fuchsia-50",
-        href: "/tools/instagram-post-downloader",
+        href: getCanonicalToolHref("instagram-post-downloader"),
         category: "media",
     },
     {
@@ -312,7 +313,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Image,
         color: "text-yellow-500",
         bgColor: "bg-yellow-50",
-        href: "/tools/pdf-to-jpg",
+        href: getCanonicalToolHref("pdf-to-jpg"),
         category: "convert",
     },
     {
@@ -322,7 +323,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: RotateCw,
         color: "text-cyan-500",
         bgColor: "bg-cyan-50",
-        href: "/tools/rotate",
+        href: getCanonicalToolHref("rotate"),
         category: "edit",
     },
     {
@@ -332,7 +333,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Droplets,
         color: "text-teal-500",
         bgColor: "bg-teal-50",
-        href: "/tools/watermark",
+        href: getCanonicalToolHref("watermark"),
         category: "edit",
     },
     {
@@ -342,7 +343,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Hash,
         color: "text-violet-500",
         bgColor: "bg-violet-50",
-        href: "/tools/page-numbers",
+        href: getCanonicalToolHref("page-numbers"),
         category: "edit",
     },
     {
@@ -352,7 +353,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Lock,
         color: "text-rose-500",
         bgColor: "bg-rose-50",
-        href: "/tools/protect",
+        href: getCanonicalToolHref("protect"),
         category: "security",
     },
     {
@@ -362,7 +363,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Unlock,
         color: "text-amber-500",
         bgColor: "bg-amber-50",
-        href: "/tools/unlock",
+        href: getCanonicalToolHref("unlock"),
         category: "security",
     },
     {
@@ -372,7 +373,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileText,
         color: "text-slate-500",
         bgColor: "bg-slate-50",
-        href: "/tools/metadata",
+        href: getCanonicalToolHref("metadata"),
         category: "edit",
     },
     {
@@ -382,7 +383,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: PenTool,
         color: "text-fuchsia-500",
         bgColor: "bg-fuchsia-50",
-        href: "/tools/esign",
+        href: getCanonicalToolHref("esign"),
         category: "edit",
     },
     {
@@ -392,7 +393,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Info,
         color: "text-blue-600",
         bgColor: "bg-blue-50",
-        href: "/tools/view-metadata",
+        href: getCanonicalToolHref("view-metadata"),
         category: "edit",
     },
     {
@@ -402,7 +403,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Scissors,
         color: "text-amber-600",
         bgColor: "bg-amber-50",
-        href: "/tools/crop",
+        href: getCanonicalToolHref("crop"),
         category: "edit",
     },
     {
@@ -412,7 +413,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: FileText,
         color: "text-indigo-600",
         bgColor: "bg-indigo-50",
-        href: "/tools/edit-pdf",
+        href: getCanonicalToolHref("edit-pdf"),
         category: "edit",
     },
     {
@@ -422,7 +423,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Shield,
         color: "text-rose-600",
         bgColor: "bg-rose-50",
-        href: "/tools/redact-pdf",
+        href: getCanonicalToolHref("redact-pdf"),
         category: "security",
     },
     {
@@ -432,7 +433,7 @@ export const PDF_TOOLS: Tool[] = [
         icon: Scale,
         color: "text-blue-700",
         bgColor: "bg-blue-50",
-        href: "/tools/compare-pdf",
+        href: getCanonicalToolHref("compare-pdf"),
         category: "security",
     },
 ];
@@ -540,3 +541,4 @@ export const PRICING_PLANS = [
         popular: true,
     },
 ];
+

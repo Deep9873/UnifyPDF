@@ -3,12 +3,16 @@ import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { SimpleContentPage } from "@/components/layout/simple-content-page";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadataWithOverrides({
+  const meta = await buildMetadataWithOverrides({
     title: "Careers - UnifyPDF (Currently Not Hiring)",
     description:
       "Careers at UnifyPDF. We are currently not hiring. Follow us on Instagram for future openings in product, engineering, and growth.",
     path: "/careers",
   });
+  return {
+    ...meta,
+    robots: { index: false, follow: true },
+  };
 }
 
 export default function CareersPage() {

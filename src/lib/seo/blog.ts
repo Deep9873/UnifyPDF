@@ -36,8 +36,8 @@ const makeKeywords = (...extra: string[]) =>
 export const BLOG_ENTRIES: BlogEntry[] = [
   {
     slug: "how-to-merge-pdf",
-    title: "How to Merge PDF Files Online in Minutes | UnifyPDF",
-    description: "Step-by-step guide to merge PDF files online with secure processing, clean output, and practical workflow tips for teams and power users.",
+    title: "How to Merge PDF Online Free Without Losing Quality | UnifyPDF",
+    description: "Learn how to merge PDF files online free without losing quality, with a step-by-step workflow for clean output and better document order control.",
     keywords: makeKeywords("merge pdf", "merge pdf online free", "combine pdf files", "merge documents without quality loss"),
     toc: ["Why merge PDFs", "Step-by-step process", "Quality and security", "Workflow automation", "FAQ"],
     sections: [
@@ -51,8 +51,8 @@ export const BLOG_ENTRIES: BlogEntry[] = [
   },
   {
     slug: "how-to-compress-pdf",
-    title: "How to Compress PDF Without Losing Readability | UnifyPDF",
-    description: "Learn practical PDF compression strategies, target-size tuning, and quality-safe workflows for email, portal uploads, and document archives.",
+    title: "How to Compress PDF Under 1MB Without Losing Quality | UnifyPDF",
+    description: "Compress PDF files under 1MB without losing quality using practical target-size workflows for email, portal uploads, and day-to-day document sharing.",
     keywords: makeKeywords("compress pdf", "reduce pdf size", "compress pdf without losing quality", "target size pdf compression"),
     toc: ["Compression basics", "Target size method", "Quality checks", "When to use extreme mode", "FAQ"],
     sections: [
@@ -111,8 +111,8 @@ export const BLOG_ENTRIES: BlogEntry[] = [
   },
   {
     slug: "how-to-convert-pdf-to-word",
-    title: "How to Convert PDF to Word Online with Better Accuracy",
-    description: "Convert PDF to Word with practical formatting tips and post-conversion checks to keep documents editable, clean, and ready for collaboration.",
+    title: "How to Convert PDF to Word Without Formatting Issues | UnifyPDF",
+    description: "Convert PDF to Word without formatting issues using better source checks, cleaner export settings, and practical post-conversion review steps.",
     keywords: makeKeywords("pdf to word", "convert pdf to docx", "editable word from pdf", "accurate pdf conversion"),
     toc: ["Preparation before conversion", "Conversion workflow", "Formatting retention", "Editing best practices", "FAQ"],
     sections: [
@@ -126,8 +126,8 @@ export const BLOG_ENTRIES: BlogEntry[] = [
   },
   {
     slug: "how-to-protect-pdf-with-password",
-    title: "How to Protect PDF with Password Online | UnifyPDF",
-    description: "Step-by-step guide to password-protect PDF files for secure sharing, access control, and compliance-driven document workflows.",
+    title: "How to Protect PDF With a Password Online Free | UnifyPDF",
+    description: "Protect PDF files with a password online free using a workflow that supports safer sharing, access control, and cleaner day-to-day document handling.",
     keywords: makeKeywords("protect pdf with password", "encrypt pdf file", "pdf password security", "secure pdf sharing"),
     toc: ["Why password protection matters", "How protection works", "Policy and governance", "Practical tips", "FAQ"],
     sections: [
@@ -171,8 +171,8 @@ export const BLOG_ENTRIES: BlogEntry[] = [
   },
   {
     slug: "how-to-esign-pdf-online",
-    title: "How to eSign PDF Online Fast and Securely | UnifyPDF",
-    description: "eSign PDF documents online using draw, type, or upload signature options with secure processing and practical signing workflow guidance.",
+    title: "How to Sign PDF Online Free Without Adobe | UnifyPDF",
+    description: "Sign PDF files online free without Adobe using a browser-based workflow that is faster for forms, approvals, and everyday document signing.",
     keywords: makeKeywords("esign pdf online", "sign pdf online", "digital signature pdf", "online contract signature"),
     toc: ["Signature workflow basics", "Signing methods", "Placement and checks", "Security practices", "FAQ"],
     sections: [
@@ -187,4 +187,3 @@ export const BLOG_ENTRIES: BlogEntry[] = [
 ];
 
 export const BLOG_MAP = new Map(BLOG_ENTRIES.map((x) => [x.slug, x]));
-

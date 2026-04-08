@@ -9,6 +9,38 @@ export function buildSoftwareApplicationJsonLd() {
   };
 }
 
+export function buildOrganizationJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "UnifyPDF",
+    url: SITE_URL,
+    logo: `${SITE_URL}/logo.png`,
+    sameAs: ["https://instagram.com/unifypdf"],
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        url: `${SITE_URL}/contact`,
+      },
+    ],
+  };
+}
+
+export function buildWebsiteJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "UnifyPDF",
+    url: SITE_URL,
+    potentialAction: {
+      "@type": "SearchAction",
+      target: `${SITE_URL}/tools?q={search_term_string}`,
+      "query-input": "required name=search_term_string",
+    },
+  };
+}
+
 export function buildBreadcrumbJsonLd(items: Array<{ name: string; item: string }>) {
   return {
     "@context": "https://schema.org",

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { BLOG_ENTRIES } from "@/lib/seo/blog";
-import { SITE_URL, TOOL_SEO_ENTRIES } from "@/lib/seo/config";
+import { SITE_URL } from "@/lib/seo/config";
 import { getEnabledPublicToolIds } from "@/lib/public-tool-catalog";
+import { CANONICAL_TOOL_ROUTES } from "@/lib/tool-registry";
+import { CONTENT_LANDING_PAGES } from "@/lib/seo/content-pages";
 
 export const revalidate = 3600;
 
@@ -14,19 +16,16 @@ const STATIC_PATHS = [
   "/privacy",
   "/terms",
   "/cookie-policy",
-  "/careers",
-  "/contact",
-  "/status",
-  "/help-center",
-  "/best-alternative-to-ilovepdf",
-  "/smallpdf-vs-unifypdf",
   "/adobe-acrobat-vs-unifypdf",
-  "/how-to-merge-pdf-online-free",
-  "/compress-pdf-without-losing-quality",
+  "/best-free-pdf-tools-in-2026",
+  "/ilovepdf-vs-smallpdf-vs-unifypdf",
+  "/is-it-safe-to-use-online-pdf-tools",
   "/for-students",
   "/for-businesses",
   "/for-hr-teams",
   "/for-legal-professionals",
+  "/llms.txt",
+  "/llms-full.txt",
 ];
 
 function escapeXml(value: string): string {
@@ -50,13 +49,10 @@ function toUrlEntry(url: string, lastModified: string, priority: string): string
 }
 
 export async function GET() {
-  const lastModified = new Date().toISOString();
+  const lastModified = "2026-04-08T00:00:00.000Z";
   const enabledToolIds = new Set(await getEnabledPublicToolIds());
 
-  const toolEntries = TOOL_SEO_ENTRIES.filter((tool) => {
-    const toolRouteId = tool.route.split("/").filter(Boolean).at(-1);
-    return toolRouteId ? enabledToolIds.has(toolRouteId) : true;
-  });
+  const toolEntries = CANONICAL_TOOL_ROUTES.filter((tool) => enabledToolIds.has(tool.toolId));
 
   const urls = Array.from(
     new Map(
@@ -66,8 +62,12 @@ export async function GET() {
           priority: pathname === "/" ? "1.0" : "0.8",
         })),
         ...toolEntries.map((tool) => ({
-          url: `${SITE_URL}/${tool.slug}`,
+          url: `${SITE_URL}/${tool.canonicalSlug}`,
           priority: "0.9",
+        })),
+        ...CONTENT_LANDING_PAGES.map((page) => ({
+          url: `${SITE_URL}/${page.slug}`,
+          priority: "0.8",
         })),
         ...BLOG_ENTRIES.map((post) => ({
           url: `${SITE_URL}/blog/${post.slug}`,

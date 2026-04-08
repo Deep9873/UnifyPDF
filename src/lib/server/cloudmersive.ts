@@ -1,4 +1,5 @@
 import { recordExternalApiCall } from "@/lib/server/external-api-usage";
+import { getCloudmersiveApiKeys } from "@/lib/server/provider-config";
 
 const CLOUDMERSIVE_BASE_URL = "https://api.cloudmersive.com";
 const CLOUDMERSIVE_STATE_KEY = "__unifypdf_cloudmersive_state__";
@@ -69,10 +70,7 @@ function getTimeoutMs(): number {
 }
 
 function getApiKeys(): string[] {
-  return (process.env.CLOUDMERSIVE_API_KEYS || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
+  return getCloudmersiveApiKeys().map((item) => item.value);
 }
 
 function getEndpoint(target: CloudmersiveTarget): string {

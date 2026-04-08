@@ -3,11 +3,15 @@ import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { SimpleContentPage } from "@/components/layout/simple-content-page";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return buildMetadataWithOverrides({
+  const meta = await buildMetadataWithOverrides({
     title: "Help Center - UnifyPDF",
     description: "Get help with UnifyPDF tools, account setup, subscriptions, and troubleshooting guides.",
     path: "/help-center",
   });
+  return {
+    ...meta,
+    robots: { index: false, follow: true },
+  };
 }
 
 export default function HelpCenterPage() {
