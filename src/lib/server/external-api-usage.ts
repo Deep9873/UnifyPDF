@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import {
   getAdobeMonthlyLimit,
@@ -18,19 +17,24 @@ export async function recordExternalApiCall(
   params: RecordExternalApiCallParams
 ): Promise<void> {
   try {
-    await prisma.$executeRaw`
-      INSERT INTO "external_api_calls" ("id", "provider", "keyLabel", "operation", "success", "errorCode")
-      VALUES (
-        ${randomUUID()},
-        ${params.provider},
-        ${params.keyLabel},
-        ${params.operation},
-        ${params.success},
-        ${params.errorCode || null}
-      )
-    `;
+    await prisma.externalApiCall.create({
+      data: {
+        provider: params.provider,
+        keyLabel: params.keyLabel,
+        operation: params.operation,
+        success: params.success,
+        errorCode: params.errorCode || null,
+      },
+    });
   } catch (error) {
-    console.error("Failed to record external API usage:", error);
+    console.error("Failed to record external API usage:", {
+      provider: params.provider,
+      keyLabel: params.keyLabel,
+      operation: params.operation,
+      success: params.success,
+      errorCode: params.errorCode || null,
+      error,
+    });
   }
 }
 

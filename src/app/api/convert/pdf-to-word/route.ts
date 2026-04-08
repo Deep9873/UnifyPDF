@@ -136,7 +136,9 @@ export async function POST(req: NextRequest) {
     let fallbackMode = "none";
 
     await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
-      const providerOrder = getPdfExportProviderOrder(inputBuffer);
+      const providerOrder = getPdfExportProviderOrder(inputBuffer, {
+        preferAdobe: true,
+      });
 
       for (const candidate of providerOrder) {
         if (candidate === "cloudmersive") {

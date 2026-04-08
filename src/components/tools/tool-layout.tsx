@@ -137,32 +137,6 @@ export function ToolLayout({
             transition={{ delay: 0.1 }}
             className="rounded-2xl border border-gray-200 bg-white p-4 shadow-soft sm:p-8"
           >
-            <section className="mb-8 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.24em] text-slate-400">AI Summary</p>
-                  <h2 className="mt-2 text-xl font-bold text-slate-900">What this page does and when to use it</h2>
-                </div>
-                <Link href={canonicalHref} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
-                  Canonical URL
-                </Link>
-              </div>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl bg-white p-4 shadow-sm">
-                  <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">What it does</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-700">{summary.what}</p>
-                </div>
-                <div className="rounded-2xl bg-white p-4 shadow-sm">
-                  <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Who it is for</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-700">{summary.who}</p>
-                </div>
-                <div className="rounded-2xl bg-white p-4 shadow-sm">
-                  <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Why it is useful</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-700">{summary.why}</p>
-                </div>
-              </div>
-            </section>
-
             {localProcessing ? (
               <section className="mb-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:p-6">
                 <div className="flex flex-wrap items-center gap-3">
@@ -241,6 +215,34 @@ export function ToolLayout({
             )}
 
             {isEnabled ? <div key={activeFileResetKey}>{children}</div> : null}
+
+            {isEnabled && (
+              <section className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:mt-10 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[0.24em] text-slate-400">AI Summary</p>
+                    <h2 className="mt-2 text-xl font-bold text-slate-900">What this page does and when to use it</h2>
+                  </div>
+                  <Link href={canonicalHref} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+                    Canonical URL
+                  </Link>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl bg-white p-4 shadow-sm">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">What it does</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">{summary.what}</p>
+                  </div>
+                  <div className="rounded-2xl bg-white p-4 shadow-sm">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Who it is for</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">{summary.who}</p>
+                  </div>
+                  <div className="rounded-2xl bg-white p-4 shadow-sm">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Why it is useful</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">{summary.why}</p>
+                  </div>
+                </div>
+              </section>
+            )}
 
             {isEnabled && (
               <section className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:mt-10 sm:p-6">
