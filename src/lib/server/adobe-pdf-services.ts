@@ -14,7 +14,10 @@ import {
   ServiceUsageError,
   SDKError,
 } from "@adobe/pdfservices-node-sdk";
-import { recordExternalApiCall } from "@/lib/server/external-api-usage";
+import {
+  getMonthlyProviderUsageByKey,
+  recordExternalApiCall,
+} from "@/lib/server/external-api-usage";
 import { getAdobeCredentials as getConfiguredAdobeCredentials } from "@/lib/server/provider-config";
 
 const ADOBE_STATE_KEY = "__unifypdf_adobe_pdf_services_state__";
@@ -306,17 +309,50 @@ async function tryCredentialRotation<T>(
     throw new AdobePdfServicesError("adobe-misconfigured", "adobe-misconfigured");
   }
 
+  const configuredCredentials = getConfiguredAdobeCredentials();
+  const usageByKey = await getMonthlyProviderUsageByKey(
+    "adobe",
+    credentials.map((credential) => credential.keyLabel)
+  );
+  const availableCredentials = credentials
+    .map((credential) => {
+      const configured = configuredCredentials.find(
+        (item) => item.keyLabel === credential.keyLabel
+      );
+      const monthlyLimit = configured?.monthlyLimit ?? null;
+      const usedThisMonth = usageByKey.get(credential.keyLabel) || 0;
+      const remainingThisMonth =
+        monthlyLimit === null ? Number.POSITIVE_INFINITY : monthlyLimit - usedThisMonth;
+
+      return {
+        ...credential,
+        usedThisMonth,
+        remainingThisMonth,
+      };
+    })
+    .filter((credential) => credential.remainingThisMonth > 0)
+    .sort((a, b) => {
+      if (a.usedThisMonth !== b.usedThisMonth) {
+        return a.usedThisMonth - b.usedThisMonth;
+      }
+      return a.keyLabel.localeCompare(b.keyLabel);
+    });
+
+  if (!availableCredentials.length) {
+    throw new AdobePdfServicesError("adobe-quota-exhausted", "adobe-quota-exhausted");
+  }
+
   const state = getState();
-  const startIndex = state.nextCredentialIndex % credentials.length;
+  const startIndex = state.nextCredentialIndex % availableCredentials.length;
   let lastError: AdobePdfServicesError | null = null;
 
-  for (let offset = 0; offset < credentials.length; offset += 1) {
-    const index = (startIndex + offset) % credentials.length;
-    const credential = credentials[index];
+  for (let offset = 0; offset < availableCredentials.length; offset += 1) {
+    const index = (startIndex + offset) % availableCredentials.length;
+    const credential = availableCredentials[index];
 
     try {
       const result = await withTimeout(runner(credential));
-      state.nextCredentialIndex = (index + 1) % credentials.length;
+      state.nextCredentialIndex = (index + 1) % availableCredentials.length;
       return result;
     } catch (error) {
       lastError =

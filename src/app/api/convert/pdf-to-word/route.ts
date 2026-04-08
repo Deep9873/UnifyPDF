@@ -115,7 +115,7 @@ export async function POST(req: NextRequest) {
     const inputPath = path.join(tempRoot, `${baseName}.pdf`);
     const outputPath = path.join(tempRoot, `${baseName}.docx`);
     const inputBuffer = Buffer.from(await file.arrayBuffer());
-    const cacheKey = buildProcessingCacheKey("pdf-to-word:v4", inputBuffer);
+    const cacheKey = buildProcessingCacheKey("pdf-to-word:v6-size-based-provider-routing", inputBuffer);
     const cachedDocx = await readProcessingCache(cacheKey);
     if (cachedDocx) {
       return new NextResponse(cachedDocx as unknown as BodyInit, {
@@ -136,9 +136,7 @@ export async function POST(req: NextRequest) {
     let fallbackMode = "none";
 
     await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
-      const providerOrder = getPdfExportProviderOrder(inputBuffer, {
-        preferAdobe: true,
-      });
+      const providerOrder = getPdfExportProviderOrder(inputBuffer);
 
       for (const candidate of providerOrder) {
         if (candidate === "cloudmersive") {
@@ -181,7 +179,9 @@ export async function POST(req: NextRequest) {
       throw new Error("NO_OUTPUT_FILE");
     }
 
-    await writeProcessingCache(cacheKey, docxBuffer);
+    if (provider !== "libreoffice") {
+      await writeProcessingCache(cacheKey, docxBuffer);
+    }
     return new NextResponse(docxBuffer as unknown as BodyInit, {
       status: 200,
       headers: {

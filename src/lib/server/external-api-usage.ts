@@ -57,3 +57,48 @@ export function getConfiguredExternalApiKeys(): ConfiguredExternalApiKey[] {
     monthlyLimit: item.monthlyLimit,
   }));
 }
+
+export async function getMonthlyProviderUsageByKey(
+  provider: "cloudmersive" | "adobe",
+  keyLabels: string[]
+): Promise<Map<string, number>> {
+  const usage = new Map<string, number>();
+
+  if (!keyLabels.length) {
+    return usage;
+  }
+
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
+  try {
+    const rows = await prisma.externalApiCall.groupBy({
+      by: ["keyLabel"],
+      where: {
+        provider,
+        keyLabel: {
+          in: keyLabels,
+        },
+        createdAt: {
+          gte: monthStart,
+        },
+      },
+      _count: {
+        _all: true,
+      },
+    });
+
+    for (const row of rows) {
+      usage.set(row.keyLabel, row._count._all);
+    }
+  } catch (error) {
+    console.error("Failed to read external API monthly usage:", {
+      provider,
+      keyLabels,
+      error,
+    });
+  }
+
+  return usage;
+}

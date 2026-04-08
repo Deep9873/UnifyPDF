@@ -12,11 +12,11 @@ import { getAdobeCredentials, getCloudmersiveApiKeys } from "@/lib/server/provid
 type ProviderUsageRow = {
   provider: string;
   keyLabel: string;
-  totalcallsmonth: bigint;
-  successfulcallsmonth: bigint;
-  failedcallsmonth: bigint;
-  callstoday: bigint;
-  lastusedat: Date | null;
+  totalCallsMonth: bigint;
+  successfulCallsMonth: bigint;
+  failedCallsMonth: bigint;
+  callsToday: bigint;
+  lastUsedAt: Date | null;
 };
 
 function startOfDay(d: Date): Date {
@@ -160,17 +160,17 @@ export async function GET(req: NextRequest) {
     for (const row of providerUsage) {
       const provider = row.provider.toLowerCase();
       const limit = getProviderMonthlyLimit(provider);
-      const totalCallsMonth = Number(row.totalcallsmonth);
+      const totalCallsMonth = Number(row.totalCallsMonth);
       const merged = {
         provider,
         keyLabel: row.keyLabel,
         totalCallsMonth,
-        successfulCallsMonth: Number(row.successfulcallsmonth),
-        failedCallsMonth: Number(row.failedcallsmonth),
-        callsToday: Number(row.callstoday),
+        successfulCallsMonth: Number(row.successfulCallsMonth),
+        failedCallsMonth: Number(row.failedCallsMonth),
+        callsToday: Number(row.callsToday),
         monthlyLimit: limit,
         remainingThisMonth: limit === null ? null : Math.max(0, limit - totalCallsMonth),
-        lastUsedAt: row.lastusedat?.toISOString() || null,
+        lastUsedAt: row.lastUsedAt?.toISOString() || null,
         runtimeVisible: true,
       };
 

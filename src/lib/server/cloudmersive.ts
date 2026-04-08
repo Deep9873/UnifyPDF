@@ -1,4 +1,7 @@
-import { recordExternalApiCall } from "@/lib/server/external-api-usage";
+import {
+  getMonthlyProviderUsageByKey,
+  recordExternalApiCall,
+} from "@/lib/server/external-api-usage";
 import { getCloudmersiveApiKeys } from "@/lib/server/provider-config";
 
 const CLOUDMERSIVE_BASE_URL = "https://api.cloudmersive.com";
@@ -69,8 +72,32 @@ function getTimeoutMs(): number {
   return Math.max(15_000, Math.min(300_000, Math.floor(raw)));
 }
 
-function getApiKeys(): string[] {
-  return getCloudmersiveApiKeys().map((item) => item.value);
+async function getApiKeysForAttempt() {
+  const configuredKeys = getCloudmersiveApiKeys();
+  const usageByKey = await getMonthlyProviderUsageByKey(
+    "cloudmersive",
+    configuredKeys.map((item) => item.keyLabel)
+  );
+
+  return configuredKeys
+    .map((item) => {
+      const usedThisMonth = usageByKey.get(item.keyLabel) || 0;
+      const remainingThisMonth =
+        item.monthlyLimit === null ? Number.POSITIVE_INFINITY : item.monthlyLimit - usedThisMonth;
+
+      return {
+        ...item,
+        usedThisMonth,
+        remainingThisMonth,
+      };
+    })
+    .filter((item) => item.remainingThisMonth > 0)
+    .sort((a, b) => {
+      if (a.usedThisMonth !== b.usedThisMonth) {
+        return a.usedThisMonth - b.usedThisMonth;
+      }
+      return a.keyLabel.localeCompare(b.keyLabel);
+    });
 }
 
 function getEndpoint(target: CloudmersiveTarget): string {
@@ -259,11 +286,15 @@ export async function convertPdfWithCloudmersive(
     throw new CloudmersiveError("cloudmersive-disabled", "cloudmersive-disabled");
   }
 
-  const keys = getApiKeys();
+  const keys = await getApiKeysForAttempt();
   if (!keys.length) {
     throw new CloudmersiveError(
-      "cloudmersive-misconfigured",
-      "cloudmersive-misconfigured"
+      getCloudmersiveApiKeys().length
+        ? "cloudmersive-quota-exhausted"
+        : "cloudmersive-misconfigured",
+      getCloudmersiveApiKeys().length
+        ? "cloudmersive-quota-exhausted"
+        : "cloudmersive-misconfigured"
     );
   }
 
@@ -280,7 +311,7 @@ export async function convertPdfWithCloudmersive(
 
   for (let offset = 0; offset < keys.length; offset += 1) {
     const keyIndex = (startIndex + offset) % keys.length;
-    const apiKey = keys[keyIndex];
+    const apiKey = keys[keyIndex].value;
 
     try {
       const result = await tryKey(apiKey, target, pdfBuffer, filename);
