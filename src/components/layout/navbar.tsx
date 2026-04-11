@@ -246,6 +246,12 @@ export function Navbar() {
                             About
                         </Link>
                         <Link
+                            href="/blog"
+                            className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-primary-500 transition-colors rounded-lg hover:bg-gray-100"
+                        >
+                            Blog
+                        </Link>
+                        <Link
                             href="/contact"
                             className="relative px-4 py-2 text-sm font-medium text-gray-700 hover:text-primary-500 transition-colors rounded-lg hover:bg-gray-100"
                         >
@@ -474,6 +480,13 @@ export function Navbar() {
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 About
+                            </Link>
+                            <Link
+                                href="/blog"
+                                className="block px-4 py-3 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                            >
+                                Blog
                             </Link>
                             <Link
                                 href="/contact"

@@ -13,19 +13,16 @@ const STATIC_PATHS = [
   "/blog",
   "/pricing",
   "/about",
-  "/privacy",
-  "/terms",
-  "/cookie-policy",
   "/adobe-acrobat-vs-unifypdf",
+  "/best-alternative-to-ilovepdf",
   "/best-free-pdf-tools-in-2026",
   "/ilovepdf-vs-smallpdf-vs-unifypdf",
   "/is-it-safe-to-use-online-pdf-tools",
+  "/smallpdf-vs-unifypdf",
   "/for-students",
   "/for-businesses",
   "/for-hr-teams",
   "/for-legal-professionals",
-  "/llms.txt",
-  "/llms-full.txt",
 ];
 
 function escapeXml(value: string): string {

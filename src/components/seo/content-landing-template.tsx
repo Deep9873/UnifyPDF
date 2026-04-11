@@ -3,6 +3,8 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { buildBreadcrumbJsonLd, buildFaqJsonLd } from "@/lib/seo/jsonld";
 import { absoluteUrl } from "@/lib/seo/metadata";
 import type { ContentLandingPage } from "@/lib/seo/content-pages";
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 
 export function ContentLandingTemplate({ page }: { page: ContentLandingPage }) {
   const breadcrumbs = [
@@ -14,8 +16,9 @@ export function ContentLandingTemplate({ page }: { page: ContentLandingPage }) {
     <main className="min-h-screen bg-white">
       <JsonLd data={buildBreadcrumbJsonLd(breadcrumbs)} />
       <JsonLd data={buildFaqJsonLd(page.faqs)} />
+      <Navbar />
 
-      <article className="mx-auto max-w-5xl px-4 py-14 sm:px-6 lg:px-8">
+      <article className="mx-auto max-w-5xl px-4 pb-16 pt-28 sm:px-6 lg:px-8">
         <p className="text-xs font-black uppercase tracking-[0.24em] text-slate-400">AI Summary</p>
         <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{page.h1}</h1>
         <p className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-base leading-7 text-slate-700">
@@ -87,6 +90,7 @@ export function ContentLandingTemplate({ page }: { page: ContentLandingPage }) {
           </p>
         </section>
       </article>
+      <Footer />
     </main>
   );
 }

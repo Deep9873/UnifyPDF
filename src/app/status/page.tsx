@@ -1,29 +1,30 @@
 import type { Metadata } from "next";
+import { LongFormInfoPage } from "@/components/content/long-form-info-page";
 import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
-import { SimpleContentPage } from "@/components/layout/simple-content-page";
+import { INFO_PAGES } from "@/lib/content/info-pages";
+
+const page = INFO_PAGES.status;
 
 export async function generateMetadata(): Promise<Metadata> {
   const meta = await buildMetadataWithOverrides({
-    title: "Status - UnifyPDF",
-    description: "Service status page for UnifyPDF uptime, incidents, and performance updates.",
-    path: "/status",
+    title: `${page.title} | UnifyPDF`,
+    description: page.description,
+    path: page.path,
   });
-  return {
-    ...meta,
-    robots: { index: false, follow: true },
-  };
+  return { ...meta, robots: { index: false, follow: true } };
 }
 
 export default function StatusPage() {
   return (
-    <SimpleContentPage
-      title="System Status"
-      intro="Current system health and service availability overview."
-      points={[
-        "Core API: Operational",
-        "File Processing Queue: Operational",
-        "Auth and Billing Services: Operational",
-      ]}
+    <LongFormInfoPage
+      title={page.title}
+      path={page.path}
+      summary={page.summary}
+      intro={page.intro}
+      sections={page.sections}
+      internalLinks={page.internalLinks}
+      supportChannels={page.supportChannels}
+      conclusion={page.conclusion}
     />
   );
 }

@@ -1,29 +1,31 @@
 import type { Metadata } from "next";
+import { LongFormInfoPage } from "@/components/content/long-form-info-page";
 import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
-import { SimpleContentPage } from "@/components/layout/simple-content-page";
+import { INFO_PAGES } from "@/lib/content/info-pages";
+
+const page = INFO_PAGES["help-center"];
 
 export async function generateMetadata(): Promise<Metadata> {
   const meta = await buildMetadataWithOverrides({
-    title: "Help Center - UnifyPDF",
-    description: "Get help with UnifyPDF tools, account setup, subscriptions, and troubleshooting guides.",
-    path: "/help-center",
+    title: `${page.title} | UnifyPDF`,
+    description: page.description,
+    path: page.path,
   });
-  return {
-    ...meta,
-    robots: { index: false, follow: true },
-  };
+  return { ...meta, robots: { index: false, follow: true } };
 }
 
 export default function HelpCenterPage() {
   return (
-    <SimpleContentPage
-      title="Help Center"
-      intro="Find support resources for tools, account management, and troubleshooting."
-      points={[
-        "Tool usage guides for merge, split, compress, convert, and sign.",
-        "Subscription and billing help for Free and Pro plans.",
-        "For unresolved issues, contact us on Instagram: https://instagram.com/unifypdf",
-      ]}
+    <LongFormInfoPage
+      title={page.title}
+      path={page.path}
+      summary={page.summary}
+      intro={page.intro}
+      sections={page.sections}
+      faqs={page.faqs}
+      internalLinks={page.internalLinks}
+      supportChannels={page.supportChannels}
+      conclusion={page.conclusion}
     />
   );
 }

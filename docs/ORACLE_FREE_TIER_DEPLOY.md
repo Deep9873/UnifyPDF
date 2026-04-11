@@ -1,21 +1,13 @@
 # UnifyPDF Deployment on Oracle Free Tier (Ubuntu VM)
 
-For the newer lightweight Oracle worker mode that avoids `npm run build` on Oracle, see `docs/ORACLE_WORKER_DEPLOY.md`.
-
 This guide covers:
 - secure GitHub upload
 - what files must never be uploaded
 - production deployment on Oracle Always Free
 
-Split deployment recommended for this project:
-- `www.your-domain.com` on Vercel for the main Next.js app
-- `api.your-domain.com` on Oracle for heavy file-processing APIs
-- shared auth cookie domain: `.your-domain.com`
-
 Recommended architecture on Oracle Free Tier:
-- VM runs `Next.js + PM2 + Nginx` as the processing backend
-- Vercel serves the public frontend
-- PostgreSQL runs on managed service or Oracle local PostgreSQL if you choose
+- VM runs `Next.js + PM2 + Nginx` only
+- PostgreSQL runs on managed service (Neon/Supabase/OCI managed DB)
 - PDF tools run with strict low concurrency
 
 ## 1. Push Project to GitHub Securely
@@ -131,6 +123,8 @@ sudo mkdir -p /var/www/unifypdf
 sudo chown -R $USER:$USER /var/www/unifypdf
 cd /var/www/unifypdf
 git clone https://github.com/<your-username>/<repo>.git .
+git clone https://github.com/deep9873/<repo>.git .
+
 npm ci
 ```
 
@@ -145,18 +139,13 @@ nano /var/www/unifypdf/.env
 Example:
 
 ```env
-NODE_ENV=production
-NEXT_PUBLIC_APP_URL=https://www.your-domain.com
-NEXT_PUBLIC_API_BASE_URL=https://api.your-domain.com
-APP_URL=https://www.your-domain.com
-FRONTEND_ORIGINS=https://www.your-domain.com
-COOKIE_DOMAIN=.your-domain.com
-COOKIE_SAME_SITE=lax
+
 DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DBNAME?schema=public
-DIRECT_URL=postgresql://USER:PASSWORD@HOST:5432/DBNAME?sslmode=require
 JWT_SECRET=replace_with_long_random_secret
 GOOGLE_CLIENT_ID=your_google_client_id
 GOOGLE_CLIENT_SECRET=your_google_client_secret
+NODE_ENV=production
+NEXT_PUBLIC_APP_URL=https://your-domain.com
 GHOSTSCRIPT_PATH=/usr/bin
 LIBREOFFICE_PATH=/usr/bin/libreoffice
 PSTOEDIT_PATH=/usr/bin/pstoedit
@@ -228,7 +217,7 @@ Use:
 ```nginx
 server {
   listen 80;
-  server_name api.your-domain.com;
+  server_name your-domain.com www.your-domain.com;
 
   location / {
     proxy_pass http://127.0.0.1:3000;
@@ -253,20 +242,11 @@ sudo systemctl reload nginx
 
 ## 8. Enable SSL
 
-Point `api.your-domain.com` A record to Oracle VM public IP, then:
+Point DNS A record to Oracle VM public IP, then:
 
 ```bash
-sudo certbot --nginx -d api.your-domain.com
+sudo certbot --nginx -d your-domain.com -d www.your-domain.com
 ```
-
-For Vercel:
-- point `www.your-domain.com` to Vercel
-- keep the main app deployed there
-- add the same env values in Vercel dashboard
-
-Important:
-- use the same root domain on both sides
-- `vercel.app` frontend + Oracle IP/domain backend is not enough for shared cookie auth
 
 ## 9. Update Flow (after new GitHub pushes)
 

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { JsonLd } from "@/components/seo/json-ld";
 import { buildFaqJsonLd } from "@/lib/seo/jsonld";
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
 
 type ComparisonTemplateProps = {
   title: string;
@@ -55,7 +57,8 @@ export function ComparisonTemplate({
   return (
     <main className="min-h-screen bg-white">
       <JsonLd data={buildFaqJsonLd(faq)} />
-      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
+      <Navbar />
+      <section className="mx-auto max-w-6xl px-4 pb-16 pt-28 sm:px-6 lg:px-8">
         <p className="text-xs font-black uppercase tracking-[0.24em] text-slate-400">AI Summary</p>
         <h1 className="text-3xl font-extrabold sm:text-4xl">{title}</h1>
         <p className="mt-4 max-w-3xl rounded-2xl border border-slate-200 bg-slate-50 p-5 text-lg text-slate-600">{intro}</p>
@@ -117,6 +120,7 @@ export function ComparisonTemplate({
           </div>
         </section>
       </section>
+      <Footer />
     </main>
   );
 }

@@ -99,7 +99,7 @@ export const CONTENT_LANDING_PAGES: ContentLandingPage[] = [
     ],
     internalLinks: [
       { href: "/compress-pdf", label: "Compress PDF tool" },
-      { href: "/compress-pdf-without-losing-quality", label: "Compression guide" },
+      { href: "/blog/how-to-compress-pdf", label: "Compression guide" },
       { href: "/for-businesses", label: "PDF tools for businesses" },
     ],
   },

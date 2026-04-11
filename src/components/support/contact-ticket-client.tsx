@@ -43,7 +43,7 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function ContactTicketClient() {
+export function ContactTicketClient({ embedded = false }: { embedded?: boolean }) {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [tickets, setTickets] = useState<TicketSummary[]>([]);
@@ -214,12 +214,18 @@ export function ContactTicketClient() {
 
   if (authed === false) {
     return (
-      <div className="mx-auto max-w-4xl px-4 pb-16 pt-28 sm:px-6 lg:px-8">
+      <div className={`mx-auto max-w-4xl px-4 pb-4 ${embedded ? "pt-0 sm:px-0 lg:px-0" : "pt-28 sm:px-6 lg:px-8"}`}>
         <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
-          <h1 className="text-4xl font-black text-slate-900">Contact Support</h1>
+          <h2 className={`${embedded ? "text-2xl" : "text-4xl"} font-black text-slate-900`}>Contact Support</h2>
           <p className="mt-4 text-slate-600">
-            For support, message us directly on Instagram. Ticket system is available for logged-in users only.
+            Use the support email or Instagram for quick questions. The full ticket system is available for logged-in users and is the best option when you need follow up or file-specific help.
           </p>
+          <a
+            href="mailto:unifypdfsupport@gmail.com"
+            className="mt-4 inline-flex rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            Email unifypdfsupport@gmail.com
+          </a>
           <Link
             href="https://instagram.com/unifypdf"
             target="_blank"
@@ -236,7 +242,7 @@ export function ContactTicketClient() {
 
   if (authed === null) {
     return (
-      <div className="mx-auto max-w-6xl px-4 pb-16 pt-28 sm:px-6 lg:px-8">
+      <div className={`mx-auto max-w-6xl px-4 pb-4 ${embedded ? "pt-0 sm:px-0 lg:px-0" : "pt-28 sm:px-6 lg:px-8"}`}>
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
           Loading support dashboard...
         </div>
@@ -245,7 +251,11 @@ export function ContactTicketClient() {
   }
 
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pb-16 pt-28 sm:px-6 lg:grid-cols-3 lg:px-8">
+    <div
+      className={`mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 pb-4 ${
+        embedded ? "pt-0 sm:px-0 lg:grid-cols-3 lg:px-0" : "pt-28 sm:px-6 lg:grid-cols-3 lg:px-8"
+      }`}
+    >
       <section className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-1">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">My Tickets</h2>

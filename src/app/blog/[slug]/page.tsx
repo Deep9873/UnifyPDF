@@ -4,9 +4,12 @@ import { BLOG_ENTRIES, BLOG_MAP } from "@/lib/seo/blog";
 import { buildMetadataWithOverrides } from "@/lib/seo/metadata";
 import { BlogTemplate } from "@/components/seo/blog-template";
 import {
+  buildDbBlogSections,
   excerptFromContent,
   getPublishedDbBlogPostBySlug,
   getPublishedDbBlogPosts,
+  getBlogParagraphs,
+  isDbBlogRichEnough,
   keywordsFromBlogText,
 } from "@/lib/blog/db";
 
@@ -39,6 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!dbPost) return { title: "Blog - UnifyPDF", robots: { index: false, follow: false } };
 
   const description = dbPost.excerpt?.trim() || excerptFromContent(dbPost.content);
+  const richEnough = isDbBlogRichEnough(dbPost.content, dbPost.excerpt);
   const meta = await buildMetadataWithOverrides({
     title: `${dbPost.title} | UnifyPDF`,
     description,
@@ -48,6 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     ...meta,
     keywords: keywordsFromBlogText(dbPost.title, description),
+    robots: richEnough ? meta.robots : { index: false, follow: true },
   };
 }
 
@@ -59,10 +64,7 @@ export default async function BlogPostPage({ params }: Props) {
   const dbPost = await getPublishedDbBlogPostBySlug(slug);
   if (!dbPost) notFound();
   const description = dbPost.excerpt?.trim() || excerptFromContent(dbPost.content);
-  const paragraphs = dbPost.content
-    .split(/\r?\n+/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const paragraphs = getBlogParagraphs(dbPost.content);
 
   return (
     <BlogTemplate
@@ -71,20 +73,17 @@ export default async function BlogPostPage({ params }: Props) {
         title: dbPost.title,
         description,
         keywords: keywordsFromBlogText(dbPost.title, description),
-        toc: ["Overview", "Key Takeaways"],
-        sections: [
-          {
-            heading: "Overview",
-            paragraphs: paragraphs.length ? paragraphs : [description],
-          },
-          {
-            heading: "Key Takeaways",
-            paragraphs: [
-              "Use this workflow with UnifyPDF tools for faster, cleaner output.",
-              "For best results, review quality and structure before sharing.",
-            ],
-          },
+        summary: description,
+        intro: paragraphs[0] || description,
+        sections: buildDbBlogSections(dbPost.content),
+        faqs: [],
+        internalLinks: [
+          { href: "/tools", label: "All PDF tools", description: "Browse the full tool library." },
+          { href: "/best-free-pdf-tools-in-2026", label: "Best free PDF tools in 2026", description: "Compare common PDF workflows and platforms." },
+          { href: "/contact", label: "Contact support", description: "Ask for help if a tool workflow is blocked." },
         ],
+        conclusion:
+          "Use the related guides and tool pages to move from article reading into the actual workflow you need.",
       }}
     />
   );
