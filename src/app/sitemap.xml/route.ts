@@ -36,19 +36,19 @@ function escapeXml(value: string): string {
 
 function toUrlEntry(url: string, lastModified: string, priority: string): string {
   return [
-    "<url>",
-    `<loc>${escapeXml(url)}</loc>`,
-    `<lastmod>${lastModified}</lastmod>`,
-    "<changefreq>weekly</changefreq>",
-    `<priority>${priority}</priority>`,
-    "</url>",
-  ].join("");
+    "  <url>",
+    `    <loc>${escapeXml(url)}</loc>`,
+    `    <lastmod>${lastModified}</lastmod>`,
+    "    <changefreq>weekly</changefreq>",
+    `    <priority>${priority}</priority>`,
+    "  </url>",
+  ].join("\n");
 }
 
 export async function GET() {
   const lastModified = "2026-04-08T00:00:00.000Z";
-  const enabledToolIds = new Set(await getEnabledPublicToolIds());
 
+  const enabledToolIds = new Set(await getEnabledPublicToolIds());
   const toolEntries = CANONICAL_TOOL_ROUTES.filter((tool) => enabledToolIds.has(tool.toolId));
 
   const urls = Array.from(
@@ -79,7 +79,7 @@ export async function GET() {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...urls.map((entry) => toUrlEntry(entry.url, lastModified, entry.priority)),
     "</urlset>",
-  ].join("");
+  ].join("\n");
 
   return new NextResponse(xml, {
     headers: {
