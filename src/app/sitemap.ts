@@ -5,6 +5,7 @@ import { CONTENT_LANDING_PAGES } from "@/lib/seo/content-pages";
 import { MetadataRoute } from "next";
 
 export const revalidate = 86400;
+export const dynamic = "force-static";
 
 const STATIC_PATHS = [
   { path: "/", priority: 1.0 },
