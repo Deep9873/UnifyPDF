@@ -12,12 +12,6 @@ const STATIC_PATHS = [
   { path: "/blog", priority: "0.8" },
   { path: "/pricing", priority: "0.8" },
   { path: "/about", priority: "0.8" },
-  { path: "/adobe-acrobat-vs-unifypdf", priority: "0.8" },
-  { path: "/best-alternative-to-ilovepdf", priority: "0.8" },
-  { path: "/best-free-pdf-tools-in-2026", priority: "0.8" },
-  { path: "/ilovepdf-vs-smallpdf-vs-unifypdf", priority: "0.8" },
-  { path: "/is-it-safe-to-use-online-pdf-tools", priority: "0.8" },
-  { path: "/smallpdf-vs-unifypdf", priority: "0.8" },
   { path: "/for-students", priority: "0.8" },
   { path: "/for-businesses", priority: "0.8" },
   { path: "/for-hr-teams", priority: "0.8" },
@@ -38,20 +32,36 @@ function urlEntry(loc: string, priority: string): string {
 }
 
 export async function GET() {
-  const entries: string[] = [
-    ...STATIC_PATHS.map(({ path, priority }) =>
-      urlEntry(`${SITE_URL}${path}`, priority)
-    ),
+  const allEntries = [
+    ...STATIC_PATHS.map(({ path, priority }) => ({
+      url: `${SITE_URL}${path}`,
+      priority,
+    })),
     ...CANONICAL_TOOL_ROUTES.filter(
       (tool) => !EXCLUDED_TOOL_IDS.has(tool.toolId)
-    ).map((tool) => urlEntry(`${SITE_URL}/${tool.canonicalSlug}`, "0.9")),
-    ...CONTENT_LANDING_PAGES.map((page) =>
-      urlEntry(`${SITE_URL}/${page.slug}`, "0.8")
-    ),
-    ...BLOG_ENTRIES.map((post) =>
-      urlEntry(`${SITE_URL}/blog/${post.slug}`, "0.75")
-    ),
+    ).map((tool) => ({
+      url: `${SITE_URL}/${tool.canonicalSlug}`,
+      priority: "0.9",
+    })),
+    ...CONTENT_LANDING_PAGES.map((page) => ({
+      url: `${SITE_URL}/${page.slug}`,
+      priority: "0.8",
+    })),
+    ...BLOG_ENTRIES.map((post) => ({
+      url: `${SITE_URL}/blog/${post.slug}`,
+      priority: "0.75",
+    })),
   ];
+
+  // Deduplicate by URL, first occurrence wins
+  const seen = new Set<string>();
+  const entries = allEntries
+    .filter(({ url }) => {
+      if (seen.has(url)) return false;
+      seen.add(url);
+      return true;
+    })
+    .map(({ url, priority }) => urlEntry(url, priority));
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</urlset>`;
 
