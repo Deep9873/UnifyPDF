@@ -15,8 +15,9 @@ import {
   SDKError,
 } from "@adobe/pdfservices-node-sdk";
 import {
+  finishExternalApiCall,
   getMonthlyProviderUsageByKey,
-  recordExternalApiCall,
+  startExternalApiCall,
 } from "@/lib/server/external-api-usage";
 import { getAdobeCredentials as getConfiguredAdobeCredentials } from "@/lib/server/provider-config";
 
@@ -190,6 +191,11 @@ async function exportPdfWithCredential(
   pdfBuffer: Buffer
 ): Promise<Buffer> {
   const operation = `pdf-to-${target}`;
+  const callId = await startExternalApiCall({
+    provider: "adobe",
+    keyLabel: credential.keyLabel,
+    operation,
+  });
   const credentials = new ServicePrincipalCredentials(credential);
   const pdfServices = new PDFServices({ credentials });
   try {
@@ -219,7 +225,8 @@ async function exportPdfWithCredential(
       throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
     }
 
-    await recordExternalApiCall({
+    await finishExternalApiCall({
+      callId,
       provider: "adobe",
       keyLabel: credential.keyLabel,
       operation,
@@ -229,7 +236,8 @@ async function exportPdfWithCredential(
     return output;
   } catch (error) {
     const failure = error instanceof AdobePdfServicesError ? error : classifyAdobeError(error);
-    await recordExternalApiCall({
+    await finishExternalApiCall({
+      callId,
       provider: "adobe",
       keyLabel: credential.keyLabel,
       operation,
@@ -245,6 +253,11 @@ async function htmlToPdfWithCredential(
   params: { url?: string; html?: string; baseUrl?: string }
 ): Promise<Buffer> {
   const operation = params.url ? "html-url-to-pdf" : "html-markup-to-pdf";
+  const callId = await startExternalApiCall({
+    provider: "adobe",
+    keyLabel: credential.keyLabel,
+    operation,
+  });
   const credentials = new ServicePrincipalCredentials(credential);
   const pdfServices = new PDFServices({ credentials });
   try {
@@ -276,7 +289,8 @@ async function htmlToPdfWithCredential(
       throw new AdobePdfServicesError("adobe-empty-output", "adobe-empty-output");
     }
 
-    await recordExternalApiCall({
+    await finishExternalApiCall({
+      callId,
       provider: "adobe",
       keyLabel: credential.keyLabel,
       operation,
@@ -286,7 +300,8 @@ async function htmlToPdfWithCredential(
     return output;
   } catch (error) {
     const failure = error instanceof AdobePdfServicesError ? error : classifyAdobeError(error);
-    await recordExternalApiCall({
+    await finishExternalApiCall({
+      callId,
       provider: "adobe",
       keyLabel: credential.keyLabel,
       operation,

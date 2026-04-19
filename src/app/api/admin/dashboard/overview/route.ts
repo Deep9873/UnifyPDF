@@ -16,6 +16,7 @@ type ProviderUsageRow = {
   successfulCallsMonth: bigint;
   failedCallsMonth: bigint;
   callsToday: bigint;
+  inProgressCalls: bigint;
   lastUsedAt: Date | null;
 };
 
@@ -49,6 +50,7 @@ export async function GET(req: NextRequest) {
       dailyRevenue,
       toolDistribution,
       providerUsage,
+      recentExternalApiEvents,
       latestExternalApiUsage,
     ] = await Promise.all([
       prisma.user.count(),
@@ -110,15 +112,28 @@ export async function GET(req: NextRequest) {
         SELECT
           "provider",
           "keyLabel",
-          COUNT(*) FILTER (WHERE "createdAt" >= ${monthStart})::bigint AS "totalCallsMonth",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${monthStart} AND COALESCE("errorCode",'') <> 'started')::bigint AS "totalCallsMonth",
           COUNT(*) FILTER (WHERE "createdAt" >= ${monthStart} AND "success" = true)::bigint AS "successfulCallsMonth",
-          COUNT(*) FILTER (WHERE "createdAt" >= ${monthStart} AND "success" = false)::bigint AS "failedCallsMonth",
-          COUNT(*) FILTER (WHERE "createdAt" >= ${today})::bigint AS "callsToday",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${monthStart} AND "success" = false AND COALESCE("errorCode",'') <> 'started')::bigint AS "failedCallsMonth",
+          COUNT(*) FILTER (WHERE "createdAt" >= ${today} AND COALESCE("errorCode",'') <> 'started')::bigint AS "callsToday",
+          COUNT(*) FILTER (WHERE COALESCE("errorCode",'') = 'started')::bigint AS "inProgressCalls",
           MAX("createdAt") AS "lastUsedAt"
         FROM "external_api_calls"
         GROUP BY "provider", "keyLabel"
         ORDER BY "provider" ASC, "keyLabel" ASC
       `,
+      prisma.externalApiCall.findMany({
+        orderBy: { createdAt: "desc" },
+        take: 12,
+        select: {
+          provider: true,
+          keyLabel: true,
+          operation: true,
+          success: true,
+          errorCode: true,
+          createdAt: true,
+        },
+      }),
       prisma.$queryRaw<Array<{ latest: Date | null }>>`
         SELECT MAX("createdAt") AS latest
         FROM "external_api_calls"
@@ -140,6 +155,7 @@ export async function GET(req: NextRequest) {
       remainingThisMonth: number | null;
       lastUsedAt: string | null;
       runtimeVisible: boolean;
+      inProgressCalls: number;
     }>();
 
     for (const item of getConfiguredExternalApiKeys()) {
@@ -154,6 +170,7 @@ export async function GET(req: NextRequest) {
         remainingThisMonth: item.monthlyLimit,
         lastUsedAt: null,
         runtimeVisible: true,
+        inProgressCalls: 0,
       });
     }
 
@@ -172,6 +189,7 @@ export async function GET(req: NextRequest) {
         remainingThisMonth: limit === null ? null : Math.max(0, limit - totalCallsMonth),
         lastUsedAt: row.lastUsedAt?.toISOString() || null,
         runtimeVisible: true,
+        inProgressCalls: Number(row.inProgressCalls),
       };
 
       mergedApiKeys.set(`${provider}:${row.keyLabel}`, {
@@ -231,6 +249,19 @@ export async function GET(req: NextRequest) {
           adobeKeysVisible: getAdobeCredentials().map((item) => item.keyLabel),
           latestExternalApiUsageAt: latestExternalApiUsage[0]?.latest?.toISOString() || null,
         },
+        recentEvents: recentExternalApiEvents.map((row) => ({
+          provider: row.provider,
+          keyLabel: row.keyLabel,
+          operation: row.operation,
+          state:
+            row.errorCode === "started"
+              ? "started"
+              : row.success
+              ? "success"
+              : "failed",
+          errorCode: row.errorCode,
+          createdAt: row.createdAt.toISOString(),
+        })),
       },
       generatedAt: new Date().toISOString(),
     });

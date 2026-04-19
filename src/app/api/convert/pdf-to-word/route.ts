@@ -3,15 +3,10 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { enforceUsageLimitForRequest } from "@/lib/usage/anonymous-limit";
-import {
-  convertWithLibreOffice,
-  LIBREOFFICE_SETUP_MESSAGE,
-} from "@/lib/conversion/libreoffice";
 import { getUserFromSession } from "@/lib/auth/session";
 import { runWithProcessingQueue } from "@/lib/security/processing-queue";
 import { getPlanMaxUploadBytes, getPlanMaxUploadError } from "@/lib/server/upload-limits";
 import { queueBusyResponse } from "@/lib/security/queue-busy-response";
-import { getEnvInt } from "@/lib/server/runtime-env";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 import { buildProcessingCacheKey, readProcessingCache, writeProcessingCache } from "@/lib/server/processing-cache";
 import { logToolFailure } from "@/lib/server/tool-failure-log";
@@ -21,47 +16,9 @@ import { getPdfExportProviderOrder } from "@/lib/server/pdf-export-provider";
 
 export const runtime = "nodejs";
 
-const LIBREOFFICE_CONVERT_TIMEOUT_MS = getEnvInt(
-  "PDF_TOOL_TIMEOUT_LIBREOFFICE_MS",
-  240_000,
-  30_000,
-  600_000
-);
-
 function sanitizeBaseName(filename: string): string {
   const base = path.parse(filename).name || "document";
   return base.replace(/[^\w.\- ]+/g, "_").trim() || "document";
-}
-
-async function convertPdfToDocx(inputPath: string, outputDir: string): Promise<void> {
-  const outputPath = path.join(outputDir, `${path.parse(inputPath).name}.docx`);
-  await convertWithLibreOffice({
-    inputPath,
-    outputDir,
-    expectedOutputPath: outputPath,
-    attempts: [
-      {
-        convertTo: 'docx:"Office Open XML Text"',
-        extraArgs: ["--infilter=writer_pdf_import"],
-      },
-      {
-        convertTo: 'docx:"MS Word 2007 XML"',
-        extraArgs: ["--infilter=writer_pdf_import"],
-      },
-      {
-        convertTo: "docx",
-        extraArgs: ["--infilter=writer_pdf_import"],
-      },
-      {
-        convertTo: 'docx:"Office Open XML Text"',
-      },
-      {
-        convertTo: "docx",
-      },
-    ],
-    timeoutMs: LIBREOFFICE_CONVERT_TIMEOUT_MS,
-    retriesPerCandidate: 2,
-  });
 }
 
 export async function POST(req: NextRequest) {
@@ -112,8 +69,6 @@ export async function POST(req: NextRequest) {
     }
 
     const baseName = sanitizeBaseName(file.name);
-    const inputPath = path.join(tempRoot, `${baseName}.pdf`);
-    const outputPath = path.join(tempRoot, `${baseName}.docx`);
     const inputBuffer = Buffer.from(await file.arrayBuffer());
     const cacheKey = buildProcessingCacheKey("pdf-to-word:v6-size-based-provider-routing", inputBuffer);
     const cachedDocx = await readProcessingCache(cacheKey);
@@ -130,10 +85,9 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    await fs.writeFile(inputPath, inputBuffer);
     let docxBuffer: Buffer | null = null;
-    let provider: "cloudmersive" | "adobe" | "libreoffice" = "libreoffice";
     let fallbackMode = "none";
+    let providerPathFailed = false;
 
     await runWithProcessingQueue(queueTier, { priority: priorityRequested }, async () => {
       const providerOrder = getPdfExportProviderOrder(inputBuffer);
@@ -142,12 +96,12 @@ export async function POST(req: NextRequest) {
         if (candidate === "cloudmersive") {
           try {
             docxBuffer = await convertPdfWithCloudmersive("docx", inputBuffer, `${baseName}.pdf`);
-            provider = "cloudmersive";
             return;
           } catch (error) {
             if (error instanceof CloudmersiveError) {
               cloudmersiveFailureCode = error.code;
               fallbackMode = "cloudmersive-to-adobe";
+              providerPathFailed = true;
               continue;
             }
             throw error;
@@ -156,32 +110,25 @@ export async function POST(req: NextRequest) {
 
         try {
           docxBuffer = await exportPdfWithAdobe("docx", inputBuffer);
-          provider = "adobe";
           fallbackMode = cloudmersiveFailureCode ? "cloudmersive-to-adobe" : "none";
           return;
         } catch (error) {
           if (error instanceof AdobePdfServicesError) {
             adobeFailureCode = error.code;
-            fallbackMode = cloudmersiveFailureCode
-              ? "cloudmersive-to-adobe-to-libreoffice"
-              : "adobe-to-libreoffice";
+            fallbackMode = cloudmersiveFailureCode ? "cloudmersive-to-adobe" : "adobe-only";
+            providerPathFailed = true;
             continue;
           }
           throw error;
         }
       }
-
-      await convertPdfToDocx(inputPath, tempRoot);
-      docxBuffer = await fs.readFile(outputPath);
     });
 
     if (!docxBuffer) {
-      throw new Error("NO_OUTPUT_FILE");
+      throw new Error(providerPathFailed ? "NO_LAYOUT_PRESERVING_OUTPUT" : "NO_OUTPUT_FILE");
     }
 
-    if (provider !== "libreoffice") {
-      await writeProcessingCache(cacheKey, docxBuffer);
-    }
+    await writeProcessingCache(cacheKey, docxBuffer);
     return new NextResponse(docxBuffer as unknown as BodyInit, {
       status: 200,
       headers: {
@@ -189,7 +136,6 @@ export async function POST(req: NextRequest) {
         "Content-Disposition": `attachment; filename="${baseName}.docx"`,
         "Cache-Control": "no-store",
         "X-Processing-Cache": "miss",
-        "X-Conversion-Provider": provider,
         "X-Conversion-Fallback": fallbackMode,
       },
     });
@@ -216,19 +162,13 @@ export async function POST(req: NextRequest) {
     if (detail === "QUEUE_FULL" || detail === "QUEUE_TIMEOUT") {
       return queueBusyResponse();
     }
-    if (detail === LIBREOFFICE_SETUP_MESSAGE || detail.includes("ENOENT")) {
-      return NextResponse.json(
-        { error: "LibreOffice is not available on server. Please configure LIBREOFFICE_PATH." },
-        { status: 500 }
-      );
-    }
-    if (detail === "NO_OUTPUT_FILE") {
+    if (detail === "NO_LAYOUT_PRESERVING_OUTPUT" || detail === "NO_OUTPUT_FILE") {
       return NextResponse.json(
         {
           error:
-            "Conversion failed. This PDF could not be turned into a layout-preserving Word file. Try a simpler PDF or export to PowerPoint/Excel first.",
+            "Conversion failed. We could not produce a layout-preserving Word file for this PDF. Try a simpler PDF, or use PDF to PowerPoint or PDF to Excel if the file is table-heavy or presentation-style.",
         },
-        { status: 500 }
+        { status: 422 }
       );
     }
     return NextResponse.json({ error: `Conversion failed. ${detail.slice(0, 220)}` }, { status: 500 });

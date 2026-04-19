@@ -5,6 +5,13 @@ import { getPlanMaxUploadMb } from "@/lib/server/upload-limits";
 import { resolveToolAccessPlan } from "@/lib/subscription/tool-access";
 import { FREE_PLAN_LIMITS } from "@/lib/constants";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+const noStoreHeaders = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+};
+
 export async function GET(req: NextRequest) {
   const toolKey = req.nextUrl.searchParams.get("toolKey") || "";
   if (!toolKey) {
@@ -31,13 +38,13 @@ export async function GET(req: NextRequest) {
         freeDailyLimit: FREE_PLAN_LIMITS.dailyUses,
         queuePriority: 100,
         isBeta: false,
-      });
+      }, { headers: noStoreHeaders });
     }
 
     return NextResponse.json({
       ...setting,
       maxFileSizeMb,
-    });
+    }, { headers: noStoreHeaders });
   } catch (error) {
     console.error("Tool settings fallback (DB unavailable):", error);
     const auth = await getUserFromSession(req).catch(() => ({ ok: false } as const));
@@ -53,6 +60,6 @@ export async function GET(req: NextRequest) {
       freeDailyLimit: FREE_PLAN_LIMITS.dailyUses,
       queuePriority: 100,
       isBeta: false,
-    });
+    }, { headers: noStoreHeaders });
   }
 }

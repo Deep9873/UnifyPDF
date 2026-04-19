@@ -1,6 +1,7 @@
 import {
+  finishExternalApiCall,
   getMonthlyProviderUsageByKey,
-  recordExternalApiCall,
+  startExternalApiCall,
 } from "@/lib/server/external-api-usage";
 import { getCloudmersiveApiKeys } from "@/lib/server/provider-config";
 
@@ -195,6 +196,11 @@ async function tryKey(
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), getTimeoutMs());
+  const callId = await startExternalApiCall({
+    provider: "cloudmersive",
+    keyLabel,
+    operation,
+  });
 
   try {
     const response = await withGlobalRateLimit(() =>
@@ -212,7 +218,8 @@ async function tryKey(
     if (!response.ok) {
       const bodyText = await response.text().catch(() => "");
       const failure = classifyFailure(response.status, bodyText);
-      await recordExternalApiCall({
+      await finishExternalApiCall({
+        callId,
         provider: "cloudmersive",
         keyLabel,
         operation,
@@ -229,7 +236,8 @@ async function tryKey(
         "cloudmersive-empty-output",
         { status: response.status }
       );
-      await recordExternalApiCall({
+      await finishExternalApiCall({
+        callId,
         provider: "cloudmersive",
         keyLabel,
         operation,
@@ -239,7 +247,8 @@ async function tryKey(
       throw failure;
     }
 
-    await recordExternalApiCall({
+    await finishExternalApiCall({
+      callId,
       provider: "cloudmersive",
       keyLabel,
       operation,
@@ -251,7 +260,8 @@ async function tryKey(
     if (error instanceof CloudmersiveError) throw error;
     if ((error as Error)?.name === "AbortError") {
       const failure = new CloudmersiveError("cloudmersive-timeout", "cloudmersive-timeout");
-      await recordExternalApiCall({
+      await finishExternalApiCall({
+        callId,
         provider: "cloudmersive",
         keyLabel,
         operation,
@@ -264,7 +274,8 @@ async function tryKey(
       "cloudmersive-request-failed",
       error instanceof Error ? error.message : "cloudmersive-request-failed"
     );
-    await recordExternalApiCall({
+    await finishExternalApiCall({
+      callId,
       provider: "cloudmersive",
       keyLabel,
       operation,

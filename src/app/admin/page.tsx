@@ -63,6 +63,7 @@ type OverviewResponse = {
       remainingThisMonth: number | null;
       lastUsedAt: string | null;
       runtimeVisible: boolean;
+      inProgressCalls: number;
     }>;
     diagnostics: {
       cloudmersiveEnabled: boolean;
@@ -71,6 +72,14 @@ type OverviewResponse = {
       adobeKeysVisible: string[];
       latestExternalApiUsageAt: string | null;
     };
+    recentEvents: Array<{
+      provider: string;
+      keyLabel: string;
+      operation: string;
+      state: "started" | "success" | "failed";
+      errorCode: string | null;
+      createdAt: string;
+    }>;
   };
 };
 
@@ -110,7 +119,7 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     fetchData();
-    const timer = setInterval(fetchData, 30000);
+    const timer = setInterval(fetchData, 10000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days]);
@@ -239,6 +248,7 @@ export default function AdminDashboardPage() {
                   <th className="px-3 py-2">Month</th>
                   <th className="px-3 py-2">Success</th>
                   <th className="px-3 py-2">Failed</th>
+                  <th className="px-3 py-2">Live</th>
                   <th className="px-3 py-2">Limit</th>
                   <th className="px-3 py-2">Remaining</th>
                   <th className="px-3 py-2">Last Used</th>
@@ -259,6 +269,7 @@ export default function AdminDashboardPage() {
                       <td className="px-3 py-3">{item.totalCallsMonth}</td>
                       <td className="px-3 py-3 text-emerald-600 dark:text-emerald-400">{item.successfulCallsMonth}</td>
                       <td className="px-3 py-3 text-rose-600 dark:text-rose-400">{item.failedCallsMonth}</td>
+                      <td className="px-3 py-3 font-semibold text-amber-600 dark:text-amber-400">{item.inProgressCalls}</td>
                       <td className="px-3 py-3">{resolvedLimit ?? "-"}</td>
                       <td className="px-3 py-3 font-semibold">{resolvedRemaining ?? "-"}</td>
                       <td className="px-3 py-3 text-xs text-slate-500">
@@ -273,7 +284,8 @@ export default function AdminDashboardPage() {
         )}
 
         {!loading && data ? (
-          <div className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300 lg:grid-cols-3">
+          <div className="mt-5 space-y-4">
+            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300 lg:grid-cols-3">
             <div>
               <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Runtime visibility</p>
               <p className="mt-2">Cloudmersive: {data.providerUsage.diagnostics.cloudmersiveEnabled ? "enabled" : "disabled"}</p>
@@ -291,6 +303,50 @@ export default function AdminDashboardPage() {
                   ? new Date(data.providerUsage.diagnostics.latestExternalApiUsageAt).toLocaleString()
                   : "No provider calls recorded yet"}
               </p>
+            </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/50">
+              <div className="mb-3">
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Recent provider events</p>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Live request activity across configured external APIs.</p>
+              </div>
+              {data.providerUsage.recentEvents.length === 0 ? (
+                <p className="text-sm text-slate-500">No provider events recorded yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {data.providerUsage.recentEvents.map((event, index) => (
+                    <div
+                      key={`${event.provider}:${event.keyLabel}:${event.createdAt}:${index}`}
+                      className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 md:flex-row md:items-center md:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold capitalize text-slate-900 dark:text-slate-100">
+                          {event.provider} · {event.operation}
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-500">{event.keyLabel}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-semibold uppercase tracking-wide ${
+                            event.state === "success"
+                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                              : event.state === "failed"
+                              ? "bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                              : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                          }`}
+                        >
+                          {event.state}
+                        </span>
+                        <span>{new Date(event.createdAt).toLocaleTimeString()}</span>
+                        {event.errorCode && event.errorCode !== "started" ? (
+                          <span className="font-mono text-[11px] text-slate-500">{event.errorCode}</span>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         ) : null}

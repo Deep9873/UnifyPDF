@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getEnabledPublicToolIds } from "@/lib/public-tool-catalog";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+const noStoreHeaders = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+};
+
 type PopularToolRow = {
   tool: string;
   _count: {
@@ -21,16 +28,19 @@ export async function GET() {
       take: 50,
     });
 
-    return NextResponse.json({
-      tools: rows
-        .filter((row: PopularToolRow) => enabledToolIds.has(row.tool))
-        .map((row: PopularToolRow) => ({
-          tool: row.tool,
-          count: row._count._all,
-        })),
-    });
+    return NextResponse.json(
+      {
+        tools: rows
+          .filter((row: PopularToolRow) => enabledToolIds.has(row.tool))
+          .map((row: PopularToolRow) => ({
+            tool: row.tool,
+            count: row._count._all,
+          })),
+      },
+      { headers: noStoreHeaders }
+    );
   } catch (error) {
     console.error("Failed to load popular tools:", error);
-    return NextResponse.json({ tools: [] });
+    return NextResponse.json({ tools: [] }, { headers: noStoreHeaders });
   }
 }

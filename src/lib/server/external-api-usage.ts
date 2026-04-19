@@ -13,6 +13,12 @@ type RecordExternalApiCallParams = {
   errorCode?: string | null;
 };
 
+type StartExternalApiCallParams = {
+  provider: "cloudmersive" | "adobe";
+  keyLabel: string;
+  operation: string;
+};
+
 export async function recordExternalApiCall(
   params: RecordExternalApiCallParams
 ): Promise<void> {
@@ -28,6 +34,75 @@ export async function recordExternalApiCall(
     });
   } catch (error) {
     console.error("Failed to record external API usage:", {
+      provider: params.provider,
+      keyLabel: params.keyLabel,
+      operation: params.operation,
+      success: params.success,
+      errorCode: params.errorCode || null,
+      error,
+    });
+  }
+}
+
+export async function startExternalApiCall(
+  params: StartExternalApiCallParams
+): Promise<string | null> {
+  try {
+    const row = await prisma.externalApiCall.create({
+      data: {
+        provider: params.provider,
+        keyLabel: params.keyLabel,
+        operation: params.operation,
+        success: false,
+        errorCode: "started",
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    return row.id;
+  } catch (error) {
+    console.error("Failed to record external API start event:", {
+      provider: params.provider,
+      keyLabel: params.keyLabel,
+      operation: params.operation,
+      error,
+    });
+    return null;
+  }
+}
+
+export async function finishExternalApiCall(params: {
+  callId: string | null;
+  provider: "cloudmersive" | "adobe";
+  keyLabel: string;
+  operation: string;
+  success: boolean;
+  errorCode?: string | null;
+}): Promise<void> {
+  if (!params.callId) {
+    await recordExternalApiCall({
+      provider: params.provider,
+      keyLabel: params.keyLabel,
+      operation: params.operation,
+      success: params.success,
+      errorCode: params.errorCode || null,
+    });
+    return;
+  }
+
+  try {
+    await prisma.externalApiCall.update({
+      where: { id: params.callId },
+      data: {
+        success: params.success,
+        errorCode: params.errorCode || null,
+      },
+    });
+  } catch (error) {
+    console.error("Failed to finish external API usage event:", {
+      callId: params.callId,
       provider: params.provider,
       keyLabel: params.keyLabel,
       operation: params.operation,

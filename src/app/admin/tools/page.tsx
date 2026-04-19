@@ -43,6 +43,10 @@ export default function AdminToolsPage() {
     });
     const json = await res.json();
     if (!res.ok) return toast.error(json?.error || "Save failed");
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("unifypdf-tool-catalog-updated", String(Date.now()));
+      window.dispatchEvent(new Event("unifypdf:tool-catalog-refresh"));
+    }
     toast.success("Tool settings updated");
   };
 
