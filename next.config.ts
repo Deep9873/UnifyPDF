@@ -2,7 +2,6 @@ import type { NextConfig } from "next";
 import { CANONICAL_TOOL_ROUTES } from "./src/lib/tool-registry";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
   turbopack: {},
   async redirects() {
@@ -50,6 +49,13 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/sitemap.xml",
+        headers: [
+          { key: "Content-Type", value: "application/xml; charset=utf-8" },
+          { key: "Cache-Control", value: "public, max-age=86400" },
+        ],
+      },
+      {
         source: "/(.*)",
         headers: [
           {
@@ -82,8 +88,6 @@ const nextConfig: NextConfig = {
         "node-fetch": false,
         util: false,
       };
-
-      // More aggressive aliasing to prevent Webpack from even looking for these modules
       config.resolve.alias = {
         ...config.resolve.alias,
         "node-fetch": false,
