@@ -259,6 +259,30 @@ export function ToolLayout({
 
             {isEnabled && (
               <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                <h2 className="text-xl font-bold text-slate-900">Practical notes before you export</h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Best fit</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">{summary.who}</p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">What to check</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">{guide.reliability}</p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-400">Workflow model</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">
+                      {localProcessing
+                        ? localProcessing.note
+                        : "This workflow may use backend processing when the task needs heavier conversion, OCR, media handling, or export logic that cannot run cleanly in the browser alone."}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {isEnabled && (
+              <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
                 <h2 className="text-xl font-bold text-slate-900">Related guides and comparisons</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-700">
                   Use these supporting pages to understand the workflow, compare alternatives, and pick the cleanest PDF path for your use case.

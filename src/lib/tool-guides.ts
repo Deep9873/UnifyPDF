@@ -330,15 +330,15 @@ const GUIDE_MAP: Record<string, ToolGuide> = {
   },
   "edit-pdf": {
     overview:
-      "Edit PDF supports basic text-target replacement by selecting visible text on page preview.",
+      "Edit PDF now groups visible text into larger live-edit blocks so you can work directly on the preview instead of fighting tiny text fragments.",
     details:
-      "Choose short text blocks, replace content, and export an updated PDF in one workflow. Best for practical text corrections rather than full layout editing.",
+      "Select a text block, edit it live on the page, and export an updated PDF with stronger font, color, alignment, and line-fit preservation. It is best for real-world corrections, label changes, headings, and short content updates where the page structure should stay close to the original.",
     reliability:
-      "Best for short replacements. Review each edited page before export to confirm spacing and line-fit.",
+      "Review dense replacements before final download. The editor now preserves more of the original look, but very complex magazine-style layouts can still need a final manual check.",
     steps: [
-      "Upload PDF and open page preview.",
-      "Click existing text and edit replacement content.",
-      "Check the live preview for line fit and warnings.",
+      "Upload PDF and open the interactive page preview.",
+      "Click an existing text block to edit it directly on the page or in the side panel.",
+      "Check the live preview, restore or clear text if needed, and review any fit warnings.",
       "Export edited PDF.",
     ],
   },
