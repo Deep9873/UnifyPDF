@@ -1,178 +1,121 @@
 # UnifyPDF
 
-> All-in-one PDF toolkit for modern teams. Merge, split, compress, convert, and edit PDFs with ease.
+**All-in-one PDF toolkit.** Merge, split, compress, convert, edit, sign and secure PDFs from one clean web app, with a built-in admin panel, support-ticket system and a separate worker for heavy processing.
 
-![Next.js](https://img.shields.io/badge/Next.js-14-black?style=flat-square&logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS-38bdf8?style=flat-square&logo=tailwindcss)
-![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38BDF8?logo=tailwindcss&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 
-## 🚀 Features
+---
 
-### PDF Tools (17+)
-- **Merge PDF** — Combine multiple PDFs into one
-- **Split PDF** — Extract pages or split into multiple files
-- **Compress PDF** — Reduce file size with quality control
-- **PDF to Word** — Convert PDF to editable Word format
-- **PDF to JPG** — Convert pages to high-quality images
-- **JPG to PDF** — Convert images to PDF documents
-- **Word to PDF** — Convert text documents to PDF
-- **PowerPoint to PDF** — Convert presentations
-- **Excel to PDF** — Convert spreadsheets
-- **Rotate PDF** — Rotate pages to any angle
-- **Watermark** — Add text watermarks with opacity control
-- **Page Numbers** — Add customizable page numbers
-- **Protect PDF** — Encrypt with password
-- **Unlock PDF** — Remove password protection
-- **Organize Pages** — Reorder, delete, rearrange pages
-- **Edit Metadata** — Edit title, author, keywords
-- **eSign PDF** — Draw, type, or upload signatures
+## Tools (35+)
 
-### Platform Features
-- 🌓 Dark/Light theme toggle
-- 📱 Fully responsive (mobile-first)
-- 🔐 JWT authentication (Google OAuth ready)
-- 💳 Stripe subscription integration (placeholder)
-- 📊 Usage tracking dashboard
-- 🗑️ Auto-delete files after 30 minutes
-- ⚡ Rate limiting
-- 🔍 SEO optimized
+| Category | Tools |
+|----------|-------|
+| **Organise** | Merge, Split, Extract pages, Remove pages, Organise pages, Rotate, Crop |
+| **Optimise and repair** | Compress, Repair PDF, PDF to PDF/A, OCR, Scan to PDF |
+| **Convert to PDF** | Word, PowerPoint, Excel, JPG, HTML |
+| **Convert from PDF** | Word, Excel, PowerPoint, JPG, DXF, G-code, HPGL |
+| **Edit and secure** | Edit PDF, eSign, Watermark, Page numbers, Redact, Protect (password), Unlock, View / edit metadata, Compare PDFs |
+| **Media downloaders** | YouTube, Shorts, Reels, Instagram posts *(only download content you own or have permission to use)* |
 
-## 🛠️ Tech Stack
+## Platform features
+
+- 🌓 Light / dark theme, responsive layout
+- 🔐 JWT authentication with optional Google OAuth
+- 👤 User dashboard with usage tracking
+- 🎫 Support-ticket system (user side and admin side)
+- 🛠️ **Admin panel:** users, tools, subscriptions, analytics, errors, files, security, notifications, system settings, content settings and audit logs
+- 🔌 API documentation page and external-API call tracking
+- 🔍 SEO pages: comparison and "how-to" landing pages, sitemap, `robots`, `llms.txt`, per-audience pages (students, HR, legal, business)
+- ⚙️ Separate **worker** process for heavy conversions so the web app stays responsive
+
+## Tech stack
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | Next.js 14 (App Router), TypeScript |
-| Styling | Tailwind CSS, Framer Motion |
-| Icons | Lucide React |
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| Styling / UI | Tailwind CSS 4, Radix UI, Framer Motion, Lucide icons |
 | State | Zustand |
-| PDF Processing | pdf-lib, pdfjs-dist |
-| Database | PostgreSQL (Prisma ORM) |
-| Auth | JWT + Google OAuth |
-| Deployment | Vercel-compatible |
+| PDF and documents | pdf-lib, pdfjs-dist, jsPDF, mammoth, pptxgenjs, xlsx, sharp, Tesseract.js, Adobe PDF Services SDK |
+| Database | PostgreSQL with Prisma ORM |
+| Auth | JWT (+ Google OAuth) |
+| Charts | Recharts |
 
-## 📦 Setup
+## Getting started
 
 ### Prerequisites
-- Node.js 18+
-- PostgreSQL (optional, for full features)
+- Node.js 20+
+- PostgreSQL
 
-### Installation
+### Setup
 
 ```bash
-# Clone & install
-cd unifypdf
-npm install
+git clone https://github.com/Deep9873/UnifyPDF.git
+cd UnifyPDF
 
-# Setup environment
-cp .env.example .env
-# Edit .env with your values
+npm install                 # also runs `prisma generate`
+cp .env.example .env        # fill in your values
+npx prisma migrate dev      # create the database tables
 
-# Generate Prisma client (if using DB)
-npx prisma generate
-
-# Run development server
-npm run dev
+npm run dev                 # web app at http://localhost:3000
+npm run worker:dev          # (optional) processing worker in another terminal
 ```
 
-### Environment Variables
+### Key environment variables
 
-Copy `.env.example` to `.env` and configure:
+See [`.env.example`](.env.example) for the complete, commented list.
 
 | Variable | Description |
 |----------|-------------|
 | `DATABASE_URL` | PostgreSQL connection string |
-| `JWT_SECRET` | Secret key for JWT tokens |
-| `NEXT_PUBLIC_APP_URL` | Your app URL |
-| `STRIPE_SECRET_KEY` | Stripe API key (optional) |
+| `JWT_SECRET` | Long random secret for signing tokens |
+| `NEXT_PUBLIC_APP_URL` / `APP_URL` | Public URL of the web app |
+| `NEXT_PUBLIC_API_BASE_URL` | URL of the processing API when it runs on a separate host |
+| `FRONTEND_ORIGINS` / `COOKIE_DOMAIN` | CORS and cookie settings for split deployments |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google sign-in |
 
-For low-RAM production hosts (Oracle Free Tier), also set:
+For small hosts (for example Oracle Free Tier) limit concurrency with `PROCESSING_MAX_CONCURRENCY=1`, `PROCESSING_MAX_QUEUE_SIZE=25` and `PROCESSING_QUEUE_TIMEOUT_MS=60000`.
 
-| Variable | Recommended |
-|----------|-------------|
-| `PROCESSING_MAX_CONCURRENCY` | `1` |
-| `PROCESSING_PRO_CONCURRENCY` | `1` |
-| `PROCESSING_FREE_CONCURRENCY` | `1` |
-| `PROCESSING_MAX_QUEUE_SIZE` | `25` |
-| `PROCESSING_QUEUE_TIMEOUT_MS` | `60000` |
+## Scripts
 
-## 🏗️ Project Structure
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start the Next.js dev server |
+| `npm run build` | Generate Prisma client and build for production |
+| `npm start` | Run the production build |
+| `npm run worker:dev` / `worker:start` | Run the processing worker (watch / production) |
+| `npm run lint` | Lint the codebase |
 
-```
-unifypdf/
-├── prisma/
-│   └── schema.prisma          # Database schema
+## Project structure
+
+```text
+UnifyPDF/
+├── prisma/            # Schema and migrations (admin panel, support tickets, API calls)
 ├── src/
 │   ├── app/
-│   │   ├── api/               # API routes
-│   │   │   ├── auth/          # Auth endpoints
-│   │   │   ├── files/         # File upload
-│   │   │   └── process/       # Processing endpoint
-│   │   ├── auth/              # Auth pages
-│   │   ├── dashboard/         # User dashboard
-│   │   ├── tools/             # All tool pages
-│   │   │   ├── merge/
-│   │   │   ├── split/
-│   │   │   ├── compress/
-│   │   │   └── ...
-│   │   ├── pricing/
-│   │   ├── about/
-│   │   └── layout.tsx
-│   ├── components/
-│   │   ├── landing/           # Landing page sections
-│   │   ├── layout/            # Navbar, Footer
-│   │   ├── providers/         # Theme provider
-│   │   ├── tools/             # Tool components
-│   │   └── ui/                # Reusable UI
-│   └── lib/
-│       ├── constants.ts       # App config
-│       ├── store.ts           # Zustand stores
-│       └── utils.ts           # Utilities
-├── .env.example
-├── tailwind.config.ts
-└── package.json
+│   │   ├── tools/     # One folder per PDF tool
+│   │   ├── admin/     # Admin panel pages
+│   │   ├── api/       # Route handlers (auth, files, processing, admin, tickets)
+│   │   └── ...        # Landing, pricing, blog, legal and SEO pages
+│   ├── components/    # Landing, layout, tools, support and UI components
+│   └── lib/           # Config, stores, utilities
+├── worker/            # Background processing server
+└── docs/              # Admin panel, deployment and setup guides
 ```
 
-## 🚀 Deployment (Vercel)
+## Deployment
 
-```bash
-# Install Vercel CLI
-npm i -g vercel
+Recommended split setup:
 
-# Deploy
-vercel
+- **Vercel:** Next.js frontend, auth, dashboard, admin and SEO pages
+- **Oracle Cloud (or any VPS):** heavy processing APIs on a subdomain such as `api.example.com`
 
-# Or connect repo on vercel.com
-```
+Share cookies across subdomains with `COOKIE_DOMAIN=.example.com`. Step-by-
 
-## Split Deployment: Vercel + Oracle
+## Author
 
-Recommended for this project:
-
-- Vercel: Next.js frontend, auth pages, dashboard, admin, SEO pages
-- Oracle: heavy processing APIs under a separate API subdomain
-
-Use a shared root domain, for example:
-
-- `www.unifypdf.com` -> Vercel
-- `api.unifypdf.com` -> Oracle
-
-Required environment variables:
-
-- `NEXT_PUBLIC_APP_URL=https://www.unifypdf.com`
-- `NEXT_PUBLIC_API_BASE_URL=https://api.unifypdf.com`
-- `APP_URL=https://www.unifypdf.com`
-- `FRONTEND_ORIGINS=https://www.unifypdf.com`
-- `COOKIE_DOMAIN=.unifypdf.com`
-
-This setup allows login cookies to be shared across subdomains while large file uploads go directly to Oracle.
-
-## 📄 License
-
-MIT License — use freely for personal or commercial projects.
-
-## Admin Panel
-
-Enterprise admin panel documentation is available at:
-
-- `docs/ADMIN_PANEL.md`
+**Deep Jangid** · [@Deep9873](https://github.com/Deep9873)
